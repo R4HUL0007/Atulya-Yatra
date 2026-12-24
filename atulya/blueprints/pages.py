@@ -19,6 +19,7 @@ from flask import (
 from ..extensions import db
 from ..geo import has_coords
 from ..hidden_gems import collect_scored_gems, gem_view, travel_time_estimate
+from ..mailer import build_email_html, new_photo_cid, send_notification
 from ..images import (
     entity_photo_credit,
     external_photo_url,
@@ -702,15 +703,20 @@ def place():
     resolver = getattr(current_app, "places_resolver", None)
     resolved = resolver.resolve(query) if resolver and resolver.enabled else None
     if not resolved or not has_coords(resolved):
-        grouped = search_service.search(query, limit=30)
+        grouped = _hydrate_search_results(search_service.search(query, limit=30))
         return render_template(
             "search_results.html", query=query, grouped=grouped, live_unavailable=True
         )
 
-    # Live gallery (trusted Google photo resources only) — show every real
-    # photo Places returned for this location rather than a fixed short list.
+    # Live gallery: blend Unsplash high-res editorial shots + Google Places photos (up to 12).
     photo_names = resolved.get("google_photo_names") or []
-    gallery = [url for url in (external_photo_url(n, width=2000) for n in photo_names) if url]
+    gallery = [url for url in (external_photo_url(n, width=2400) for n in photo_names) if url]
+    time_photos = getattr(current_app, "time_photos", None)
+    if time_photos and time_photos.enabled and len(gallery) < 12:
+        for u in time_photos.gallery_for(resolved.get("name") or query, limit=12 - len(gallery)):
+            if u not in gallery:
+                gallery.append(u)
+    gallery = gallery[:12]
     hero_image = gallery[0] if gallery else named_image_url(
         resolved.get("name") or query, context=resolved.get("address") or ""
     )
@@ -821,8 +827,22 @@ def search():
             return redirect(url_for("pages.state", slug=top["slug"]))
         return redirect(url_for("pages.destination", slug=top["slug"]))
 
-    grouped = current_app.search_service.search(query, limit=30)
+    grouped = _hydrate_search_results(current_app.search_service.search(query, limit=30))
     return render_template("search_results.html", query=query, grouped=grouped)
+
+
+def _hydrate_search_results(grouped: dict) -> dict:
+    """Attach full curated state/place records so search cards render high-res photos."""
+    store = _store()
+    out = {"state": [], "destination": [], "hidden_gem": []}
+    for s in grouped.get("state") or []:
+        full = store.get_state(s["slug"])
+        out["state"].append(full if full else s)
+    for key in ("destination", "hidden_gem"):
+        for item in grouped.get(key) or []:
+            full = store.get_place(item["slug"])
+            out[key].append(full if full else item)
+    return out
 
 
 # ------------------------------------------------------------------- contact
@@ -893,8 +913,35 @@ def contact():
                 )
             )
             db.session.commit()
+            pretty_type = request_type.replace("_", " ").title()
+            html_body = build_email_html(
+                badge=pretty_type,
+                title=f"New message from {name}",
+                subtitle="Submitted via the Atulya Yatra Contact form.",
+                fields=[
+                    ("Name", name),
+                    ("Email", email),
+                    ("Request type", pretty_type),
+                ],
+                sections=[("Message", message)],
+                reply_email=email,
+            )
+            send_notification(
+                current_app.config,
+                subject=f"[Atulya Yatra · {pretty_type}] from {name}",
+                body=(
+                    f"New Contact Submission\n"
+                    f"======================\n"
+                    f"Name:         {name}\n"
+                    f"Email:        {email}\n"
+                    f"Request type: {pretty_type}\n\n"
+                    f"Message:\n{message}\n"
+                ),
+                html_body=html_body,
+                reply_to=email,
+            )
             flash(
-                "Your request is saved. Our team can now review it and prepare a trip privately before publishing.",
+                "Thank you! Your message has been sent to our team. We'll review it privately.",
                 "success",
             )
             return redirect(url_for("pages.contact"))
@@ -902,6 +949,15 @@ def contact():
 
 
 # ----------------------------------------------------- community hidden gems
+_ALLOWED_IMAGE_EXTS = {
+    ".jpg": "image/jpeg",
+    ".jpeg": "image/jpeg",
+    ".png": "image/png",
+    ".webp": "image/webp",
+}
+_MAX_PHOTO_BYTES = 8 * 1024 * 1024
+
+
 @pages_bp.route("/submit-gem", methods=["GET", "POST"])
 def submit_gem():
     store = _store()
@@ -909,27 +965,108 @@ def submit_gem():
         name = request.form.get("name", "").strip()
         location = request.form.get("location", "").strip()
         description = request.form.get("description", "").strip()
+        state_val = request.form.get("state", "").strip() or None
+        category_val = request.form.get("category", "").strip() or None
+        lat_val = request.form.get("lat", type=float)
+        lng_val = request.form.get("lng", type=float)
+        why_val = request.form.get("why_special", "").strip() or None
+        submitted_by = request.form.get("submitted_by", "").strip() or None
+        contact_email = request.form.get("contact_email", "").strip() or None
+
+        attachment = None
+        photo_filename = None
+        upload = request.files.get("photo")
+        if upload and upload.filename:
+            import os
+            from werkzeug.utils import secure_filename
+
+            safe_name = secure_filename(upload.filename)
+            ext = os.path.splitext(safe_name)[1].lower()
+            if ext not in _ALLOWED_IMAGE_EXTS:
+                flash("Please upload a JPG, PNG, or WebP image.", "error")
+                return render_template("submit_gem.html", states=store.all_states())
+            raw_bytes = upload.read(_MAX_PHOTO_BYTES + 1)
+            if len(raw_bytes) > _MAX_PHOTO_BYTES:
+                flash("Photo must be 8 MB or smaller.", "error")
+                return render_template("submit_gem.html", states=store.all_states())
+            if raw_bytes:
+                photo_filename = safe_name or f"gem{ext}"
+                attachment = (photo_filename, raw_bytes, _ALLOWED_IMAGE_EXTS[ext])
+
         if not (name and location and description):
             flash("Name, location and description are required.", "error")
         else:
             submission = HiddenGemSubmission(
                 name=name,
                 location=location,
-                state=request.form.get("state", "").strip() or None,
-                lat=request.form.get("lat", type=float),
-                lng=request.form.get("lng", type=float),
-                category=request.form.get("category", "").strip() or None,
+                state=state_val,
+                lat=lat_val,
+                lng=lng_val,
+                category=category_val,
                 description=description,
-                why_special=request.form.get("why_special", "").strip() or None,
-                photo_url=request.form.get("photo_url", "").strip() or None,
-                submitted_by=request.form.get("submitted_by", "").strip() or None,
-                contact_email=request.form.get("contact_email", "").strip() or None,
+                why_special=why_val,
+                photo_url=photo_filename,
+                submitted_by=submitted_by,
+                contact_email=contact_email,
             )
             db.session.add(submission)
             db.session.commit()
+            photo_cid = new_photo_cid() if attachment else None
+            coords_text = (
+                f"{lat_val:.5f}, {lng_val:.5f}"
+                if (lat_val is not None and lng_val is not None)
+                else ""
+            )
+            valid_reply = (
+                contact_email
+                if (contact_email and _EMAIL_RE.fullmatch(contact_email))
+                else None
+            )
+            gem_html = build_email_html(
+                badge="New Hidden Gem",
+                title=name,
+                subtitle=f"{location}{f', {state_val}' if state_val else ''} · Submitted for review",
+                fields=[
+                    ("Place name", name),
+                    ("Location", location),
+                    ("State", state_val or "Not specified"),
+                    ("Category", category_val or "Not specified"),
+                    ("Coordinates", coords_text or "Not provided"),
+                    ("Submitted by", submitted_by or "Anonymous"),
+                    ("Email", contact_email or "Not provided"),
+                ],
+                sections=[
+                    ("Description", description),
+                    ("Why it is special", why_val or ""),
+                ],
+                reply_email=valid_reply,
+                inline_photo_cid=photo_cid,
+                photo_caption=photo_filename,
+            )
+            send_notification(
+                current_app.config,
+                subject=f"[Atulya Yatra · New Gem] {name} ({state_val or location})",
+                body=(
+                    f"New Hidden Gem Submission\n"
+                    f"=========================\n"
+                    f"Place name:   {name}\n"
+                    f"Location:     {location}\n"
+                    f"State:        {state_val or 'Not specified'}\n"
+                    f"Category:     {category_val or 'Not specified'}\n"
+                    f"Coordinates:  {coords_text or 'Not provided'}\n"
+                    f"Submitted by: {submitted_by or 'Anonymous'}\n"
+                    f"Email:        {contact_email or 'Not provided'}\n"
+                    f"Photo:        {photo_filename or 'None attached'}\n\n"
+                    f"Description:\n{description}\n\n"
+                    f"Why it is special:\n{why_val or 'Not specified'}\n"
+                ),
+                html_body=gem_html,
+                reply_to=valid_reply,
+                attachment=attachment,
+                inline_photo_cid=photo_cid,
+            )
             flash(
-                "Thank you! Your hidden gem has been submitted for review. "
-                "Once approved it will join Atulya Yatra's recommendations.",
+                "Thank you! Your hidden gem has been sent to our team for review.",
                 "success",
             )
             return redirect(url_for("pages.submit_gem"))

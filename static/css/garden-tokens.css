@@ -1,0 +1,74 @@
+/* Hallmark · v2.0.0 · genre: editorial · theme: garden (by request) · redesign: restyle · deal: manual */
+/* Critique: replacing boxed glassmorphism, Poppins uniformity, and tracked-capital eyebrows with Garden's warm oat paper, chlorophyll ink, Vollkorn/Hanken Grotesk typography, and hairline structure. */
+
+:root {
+  /* ---- Garden theme tokens (oklch) ---- */
+  --color-paper: oklch(95.8% 0.024 90);
+  --color-paper-2: oklch(92.6% 0.030 90);
+  --color-paper-3: oklch(89% 0.034 90);
+
+  --color-ink: oklch(23% 0.050 152);
+  --color-ink-2: oklch(33% 0.048 150);
+  --color-muted: oklch(46% 0.034 142);
+
+  --color-rule: oklch(83% 0.024 112);
+  --color-rule-2: oklch(68% 0.042 138);
+
+  --color-accent: oklch(46% 0.135 142);
+  --color-accent-hover: oklch(39% 0.125 144);
+  --color-accent-2: oklch(86% 0.075 128);
+  --color-accent-ink: oklch(97% 0.015 95);
+  --color-focus: oklch(46% 0.135 142);
+
+  --tint-moss: oklch(46% 0.135 142 / 0.10);
+  --tint-clay: oklch(54% 0.140 46 / 0.09);
+
+  /* ---- Typography ---- */
+  --font-display: "Vollkorn", ui-serif, Georgia, serif;
+  --font-body: "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-outlier: "Newsreader", ui-serif, Georgia, serif;
+  --font-devanagari: "Tiro Devanagari Hindi", "Vollkorn", Georgia, serif;
+
+  --tracking-display: -0.012em;
+  --display-weight: 600;
+
+  /* ---- Geometry & motion ---- */
+  --radius-card: 4px;
+  --radius-pill: 999px;
+  --rule-hair: 1px;
+  --shadow-card: none;
+  --dur-short: 160ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* ---- Scrims for daylight photography ---- */
+  --scrim-deep: oklch(18% 0.045 152 / 0.88);
+  --scrim-mid: oklch(18% 0.045 152 / 0.54);
+  --scrim-soft: oklch(18% 0.045 152 / 0.18);
+
+  /* ---- Semantic aliases mapped to Atulya Yatra's existing selectors ---- */
+  --primary: var(--color-accent);
+  --primary-dark: var(--color-accent-hover);
+  --primary-darker: var(--color-ink);
+  --light: var(--color-accent-2);
+  --light-soft: var(--color-paper-2);
+  --ink: var(--color-ink);
+  --ink-soft: var(--color-ink-2);
+  --muted: var(--color-muted);
+  --bg: var(--color-paper);
+  --white: var(--color-paper);
+  --line: var(--color-rule);
+
+  --shadow-sm: none;
+  --shadow-md: none;
+  --shadow-lg: none;
+
+  --radius: var(--radius-card);
+  --radius-lg: var(--radius-card);
+  --max: 1200px;
+
+  --sun: oklch(44% 0.10 75);
+  --gem: var(--color-ink);
+  --leaf: var(--color-accent);
+  --leaf-dark: var(--color-ink);
+  --leaf-soft: var(--tint-moss);
+}

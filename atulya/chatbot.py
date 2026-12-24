@@ -1172,16 +1172,63 @@ class ChatAssistant:
             root = ranked_roots[0] if ranked_roots else None
         else:
             root = self.store.get_place(location["slug"])
-            if not root and location.get("type") == "external_location":
+            if not root and (
+                location.get("type") in {"external_location", "place"}
+                or location.get("source") == "google_places_api"
+            ):
+                # If the location came in without coords (e.g. from text), try resolving live.
+                if (location.get("lat") is None or location.get("lng") is None) and self.place_resolver:
+                    resolved = self.place_resolver(location.get("name", ""))
+                    if resolved:
+                        location = {**location, **resolved}
                 root = {
                     **location,
                     "kind": "external_location",
                     "is_hidden_gem": False,
                     "categories": [], "tags": [], "activities": [], "attractions": [],
                     "food": [], "images": {"hero": None, "gallery": []},
-                    "short_intro": f"Externally resolved location: {location['name']}.",
+                    "short_intro": location.get("short_intro") or f"Explore {location['name']} and its surrounding sights.",
                 }
+                # Enrich external destinations (like Manali, Kasol, etc.) with real
+                # Google Places POIs so every day has real attractions and high-res photos.
+                if self.nearby_search and root.get("lat") is not None and root.get("lng") is not None:
+                    live_pois = self.nearby_search(root, radius_km=35.0, max_results=16) or []
+                    if live_pois:
+                        root["attractions"] = [
+                            {
+                                "name": poi.get("name"),
+                                "category": poi.get("type") or "Attraction",
+                                "description": (
+                                    f"Rated {poi['rating']} ({poi.get('reviews', 0)} reviews) · "
+                                    f"{poi.get('distance_km', '')} km from {root['name']}."
+                                    if poi.get("rating")
+                                    else f"Notable local sight near {root['name']}."
+                                ),
+                            }
+                            for poi in live_pois[:6]
+                            if poi.get("name")
+                        ]
+                        # Also make top distinct live POIs available as day stops with real photos.
+                        for poi in live_pois[:8]:
+                            if poi.get("name") and poi.get("slug") != root.get("slug"):
+                                poi_entry = {
+                                    **poi,
+                                    "attractions": [
+                                        {
+                                            "name": poi["name"],
+                                            "category": poi.get("type") or "Attraction",
+                                            "description": poi.get("address") or f"Popular sight near {root['name']}.",
+                                        }
+                                    ],
+                                    "activities": [poi.get("type") or "Sightseeing"],
+                                }
+                                pool_live = locals().get("_live_day_pool")
+                                if pool_live is None:
+                                    _live_day_pool = []
+                                _live_day_pool.append(poi_entry)
             pool = [root] if root else []
+            if locals().get("_live_day_pool"):
+                pool.extend(_live_day_pool)
             if root:
                 nearby = self.store.within_radius(root, 220, exclude_slug=root["slug"])
                 pool.extend(

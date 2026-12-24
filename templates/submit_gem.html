@@ -9,15 +9,15 @@
       <h2>Recommend a hidden gem</h2>
       <p class="muted" style="max-width:560px">Know a special place most travellers miss? Share it. Submissions are reviewed before they go live — once approved, your gem joins Atulya Yatra's recommendations and its dynamic ranking.</p>
 
-      <form method="POST" action="{{ url_for('pages.submit_gem') }}" style="max-width:640px;margin-top:22px">
-        <div class="field"><label>Place name *</label><input name="name" required></div>
-        <div class="field"><label>Location / nearest town *</label><input name="location" required></div>
+      <form method="POST" action="{{ url_for('pages.submit_gem') }}" enctype="multipart/form-data" style="max-width:640px;margin-top:22px">
+        <div class="field"><label for="gem-name">Place name *</label><input id="gem-name" name="name" required></div>
+        <div class="field"><label for="gem-location">Location / nearest town *</label><input id="gem-location" name="location" required></div>
         <div class="grid grid-2" style="gap:14px">
-          <div class="field"><label>State</label>
-            <select name="state"><option value="">Select…</option>{% for s in states %}<option>{{ s.name }}</option>{% endfor %}</select>
+          <div class="field"><label for="gem-state">State</label>
+            <select id="gem-state" name="state"><option value="">Select…</option>{% for s in states %}<option>{{ s.name }}</option>{% endfor %}</select>
           </div>
-          <div class="field"><label>Category</label>
-            <select name="category">
+          <div class="field"><label for="gem-category">Category</label>
+            <select id="gem-category" name="category">
               <option value="">Select…</option>
               {% for c in ['Nature','Mountains','Waterfall','Lake','Beach','Temple','Heritage','Fort','Village','Valley','Wildlife','Spiritual','Adventure','Culture'] %}
               <option>{{ c }}</option>{% endfor %}
@@ -25,15 +25,19 @@
           </div>
         </div>
         <div class="grid grid-2" style="gap:14px">
-          <div class="field"><label>Latitude</label><input name="lat" type="number" step="any" placeholder="e.g. 22.0086"></div>
-          <div class="field"><label>Longitude</label><input name="lng" type="number" step="any" placeholder="e.g. 73.4386"></div>
+          <div class="field"><label for="gem-lat">Latitude</label><input id="gem-lat" name="lat" type="number" step="any" placeholder="e.g. 22.0086"></div>
+          <div class="field"><label for="gem-lng">Longitude</label><input id="gem-lng" name="lng" type="number" step="any" placeholder="e.g. 73.4386"></div>
         </div>
-        <div class="field"><label>Description *</label><textarea name="description" rows="4" required></textarea></div>
-        <div class="field"><label>Why is it special?</label><textarea name="why_special" rows="3"></textarea></div>
-        <div class="field"><label>Photo URL</label><input name="photo_url" placeholder="Link to a photo (optional)"></div>
+        <div class="field"><label for="gem-desc">Description *</label><textarea id="gem-desc" name="description" rows="4" required></textarea></div>
+        <div class="field"><label for="gem-why">Why is it special?</label><textarea id="gem-why" name="why_special" rows="3"></textarea></div>
+        <div class="field">
+          <label for="gem-photo">Upload a photo</label>
+          <input id="gem-photo" name="photo" type="file" accept="image/jpeg,image/png,image/webp">
+          <small>Optional · JPG, PNG or WebP, up to 8 MB.</small>
+        </div>
         <div class="grid grid-2" style="gap:14px">
-          <div class="field"><label>Your name</label><input name="submitted_by"></div>
-          <div class="field"><label>Your email</label><input name="contact_email" type="email"></div>
+          <div class="field"><label for="gem-by">Your name</label><input id="gem-by" name="submitted_by"></div>
+          <div class="field"><label for="gem-email">Your email</label><input id="gem-email" name="contact_email" type="email"></div>
         </div>
         <button class="btn" type="submit">Submit for review</button>
       </form>
@@ -41,11 +45,11 @@
     <aside class="aside">
       <div class="panel">
         <h3>How it works</h3>
-        <ul class="info-list">
-          <li><span>1️⃣ You submit a place you love.</span></li>
-          <li><span>2️⃣ Our team reviews it for accuracy.</span></li>
-          <li><span>3️⃣ Once approved, it appears in discovery and nearby-gem results automatically.</span></li>
-        </ul>
+        <ol class="workflow-list">
+          <li>You submit a place you love.</li>
+          <li>Our team reviews it for accuracy.</li>
+          <li>Once approved, it appears in discovery and nearby-gem results automatically.</li>
+        </ol>
       </div>
       <div class="panel">
         <h3>Tips for a great submission</h3>

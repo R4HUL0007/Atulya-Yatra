@@ -21,7 +21,7 @@
   {% for label, states in grouped.items() %}
   {% if states %}
   <div class="section-head" style="text-align:left;margin-left:0">
-    <h2>{{ label }}s <span class="muted" style="font-size:1rem">({{ states|length }})</span></h2>
+    <h2>{{ 'Union Territories' if label == 'Union Territory' else label ~ 's' }} <span class="muted" style="font-size:1rem">({{ states|length }})</span></h2>
   </div>
   <div class="grid grid-4" style="margin-bottom:40px">
     {% for state in states %}

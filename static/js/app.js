@@ -175,7 +175,7 @@
   // ---- Transparent navbar over any page hero, glass on scroll ----
   (function initNavbarOverlay() {
     const nav = $(".navbar");
-    const hero = $(".hero.has-media, .detail-hero, .state-hero");
+    const hero = $(".hero.has-media, .detail-hero, .state-hero, .casa-hero");
     if (!nav || !hero) return;
     const update = () => {
       const threshold = hero.offsetHeight - nav.offsetHeight - 12;
@@ -186,60 +186,49 @@
     window.addEventListener("resize", update);
   })();
 
-  // ---- Scroll reveal: gentle fade/rise as content enters the viewport ----
-  (function initReveal() {
-    if (!("IntersectionObserver" in window)) return;
-    const els = $$(".card, .gem-card, .visual-card, .visual-tile, .section-head, .feature, .state-gallery-tile");
-    if (!els.length) return;
-    els.forEach((el) => el.classList.add("reveal"));
-    const io = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) { entry.target.classList.add("in-view"); io.unobserve(entry.target); }
-      });
-    }, { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
-    els.forEach((el) => io.observe(el));
-  })();
-
-  // ---- Auto-rotating homepage hero ----
+  // ---- Wayfare-style rotating homepage hero ----
   (function initHero() {
     const hero = $("[data-hero]");
     if (!hero) return;
     const slides = $$("[data-hero-slide]", hero);
     if (slides.length < 1) return;
-    const watermark = $("[data-hero-watermark]", hero);
-    const focus = $("[data-hero-focus]", hero);
-    const focusName = $("[data-hero-focus-name]", hero);
-    const dotsWrap = $("[data-hero-dots]", hero);
+    const cards = $$("[data-hero-card]", hero);
+    const pinEl = $("[data-hero-pin]", hero);
+    const titleEl = $("[data-hero-title]", hero);
+    const introEl = $("[data-hero-intro]", hero);
+    const planEl = $("[data-hero-plan]", hero);
+    const exploreEl = $("[data-hero-explore]", hero);
+    const numEl = $("[data-hero-num]", hero);
+    const barEl = $("[data-hero-bar]", hero);
+    const count = cards.length || slides.length;
     let index = 0;
     let timer = null;
 
-    const dots = slides.map((_, i) => {
-      if (!dotsWrap) return null;
-      const dot = document.createElement("button");
-      dot.type = "button";
-      dot.className = "hero-dot";
-      dot.setAttribute("aria-label", `Destination ${i + 1}`);
-      dot.addEventListener("click", () => { show(i); restart(); });
-      dotsWrap.appendChild(dot);
-      return dot;
-    });
-
     function show(next) {
-      index = (next + slides.length) % slides.length;
+      index = (next + count) % count;
       slides.forEach((slide, i) => slide.classList.toggle("active", i === index));
-      dots.forEach((dot, i) => dot && dot.classList.toggle("active", i === index));
-      const slide = slides[index];
-      if (watermark && slide.dataset.state) watermark.textContent = slide.dataset.state;
-      if (focusName && slide.dataset.name) focusName.textContent = slide.dataset.name;
-      if (focus && slide.dataset.url) focus.setAttribute("href", slide.dataset.url);
+      cards.forEach((card, i) => card.classList.toggle("active", i === index));
+      const slide = slides[index] || slides[0];
+      if (pinEl && slide.dataset.state) pinEl.textContent = `${slide.dataset.state} · India`;
+      if (titleEl && slide.dataset.name) titleEl.textContent = slide.dataset.name;
+      if (introEl && slide.dataset.intro) introEl.textContent = slide.dataset.intro;
+      if (planEl && slide.dataset.planUrl) planEl.setAttribute("href", slide.dataset.planUrl);
+      if (exploreEl && slide.dataset.url) exploreEl.setAttribute("href", slide.dataset.url);
+      if (numEl) numEl.textContent = String(index + 1).padStart(2, "0");
+      if (barEl) barEl.style.width = `${((index + 1) / count) * 100}%`;
     }
     function step(delta) { show(index + delta); }
-    function restart() { if (timer) clearInterval(timer); if (slides.length > 1) timer = setInterval(() => step(1), 6000); }
+    function restart() { if (timer) clearInterval(timer); if (count > 1) timer = setInterval(() => step(1), 6500); }
 
     const prev = $("[data-hero-prev]", hero);
     const next = $("[data-hero-next]", hero);
     if (prev) prev.addEventListener("click", () => { step(-1); restart(); });
     if (next) next.addEventListener("click", () => { step(1); restart(); });
+    // Hovering or focusing a destination card previews it in the hero; clicking opens its guide directly.
+    cards.forEach((card, i) => {
+      card.addEventListener("mouseenter", () => { show(i); restart(); });
+      card.addEventListener("focus", () => { show(i); restart(); });
+    });
     hero.addEventListener("mouseenter", () => { if (timer) clearInterval(timer); });
     hero.addEventListener("mouseleave", restart);
 
@@ -261,7 +250,13 @@
         button.setAttribute("aria-selected", String(on));
         if (on) matched = true;
       });
-      panels.forEach((panel) => { panel.hidden = panel.dataset.panel !== key; });
+      panels.forEach((panel) => {
+        const show = panel.dataset.panel === key;
+        panel.hidden = !show;
+        if (show) {
+          $$(".reveal", panel).forEach((el) => el.classList.add("in-view"));
+        }
+      });
       if (matched && push && window.history && window.history.replaceState) {
         window.history.replaceState(null, "", `#${key}`);
       }
@@ -276,6 +271,18 @@
     if (!fromHash || !activate(fromHash, false)) {
       activate(buttons[0].dataset.tab, false);
     }
+
+    // 4-panel dark feature strip jumps smoothly into the matching tab.
+    $$("[data-jump-tab]").forEach((link) => {
+      link.addEventListener("click", (event) => {
+        const targetTab = link.dataset.jumpTab;
+        if (!targetTab) return;
+        event.preventDefault();
+        activate(targetTab, true);
+        const detail = $("#detail-content");
+        if (detail) detail.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
 
     // The tab strip blends into the page until it actually sticks under the
     // navbar, so it stops reading as a pale box sitting on the content.
@@ -326,6 +333,93 @@
     overlay.addEventListener("click", (event) => { if (event.target !== image) close(); });
     closeBtn.addEventListener("click", close);
     document.addEventListener("keydown", (event) => { if (event.key === "Escape") close(); });
+  })();
+
+  // ---- Authentic Casa Sol Photo Scrubber (Destinations + States) ----
+  // Supports real Unsplash/Pexels Morning-Afternoon-Evening-Night slides when
+  // configured (data-tod="1"), or an honest untinted 01/06 photo scrubber.
+  (function initCasaSol() {
+    const root = $('[data-study="casa-sol"]');
+    if (!root) return;
+    const find = (part) => root.querySelector(`[data-part="${part}"]`);
+    const scene = $(".scene", root);
+    const slides = $$("[data-deck-slide]", root);
+    const range = find("sunlight");
+    const counter = find("time");
+    const phaseEl = find("phase");
+    const button = find("switch");
+    const actionSpan = button ? button.querySelector("span") : null;
+    if (!scene || !slides.length || !range || !counter || !button) return;
+
+    const isTod = root.dataset.tod === "1";
+    const total = slides.length;
+    const clamp = (v) => Math.max(0, Math.min(1, v));
+    let progress = 0;
+    let currentIdx = 0;
+
+    function render() {
+      const idx = total > 1 ? Math.min(total - 1, Math.round(progress * (total - 1))) : 0;
+      currentIdx = idx;
+      slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+      const activeSlide = slides[idx];
+
+      if (isTod && activeSlide && activeSlide.dataset.time) {
+        counter.textContent = activeSlide.dataset.time;
+        if (phaseEl) {
+          const credit = activeSlide.dataset.credit ? ` · ${activeSlide.dataset.credit}` : "";
+          phaseEl.textContent = `${activeSlide.dataset.phase || ""}${credit}`;
+        }
+        range.setAttribute("aria-valuetext", `${activeSlide.dataset.time}, ${activeSlide.dataset.phase || ""}`);
+        if (actionSpan) {
+          actionSpan.textContent = idx < total - 1 ? "View night" : "View morning";
+        }
+      } else {
+        const label = `${String(idx + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+        if (counter.textContent !== label) {
+          counter.textContent = label;
+          range.setAttribute("aria-valuetext", `Photo ${idx + 1} of ${total}`);
+        }
+      }
+      range.value = String(Math.round(progress * 1000));
+    }
+
+    function goToIndex(idx) {
+      const safe = ((idx % total) + total) % total;
+      progress = total > 1 ? safe / (total - 1) : 0;
+      render();
+    }
+
+    range.addEventListener("input", () => {
+      progress = clamp(range.valueAsNumber / 1000);
+      render();
+    });
+    button.addEventListener("click", () => {
+      if (isTod) goToIndex(currentIdx < total - 1 ? total - 1 : 0);
+      else goToIndex(currentIdx + 1);
+    });
+
+    let grip = null;
+    scene.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0 || !e.isPrimary) return;
+      scene.setPointerCapture(e.pointerId);
+      grip = { x: e.clientX, y: e.clientY, p: progress, id: e.pointerId, dragged: false };
+    });
+    scene.addEventListener("pointermove", (e) => {
+      if (!grip || grip.id !== e.pointerId) return;
+      const dx = e.clientX - grip.x;
+      if (!grip.dragged && Math.abs(dx) < Math.max(5, Math.abs(e.clientY - grip.y))) return;
+      grip.dragged = true;
+      progress = clamp(grip.p + dx / ((scene.clientWidth || 800) * 0.55));
+      render();
+    });
+    scene.addEventListener("pointerup", (e) => {
+      if (grip && grip.id === e.pointerId && !grip.dragged && Math.abs(e.clientY - grip.y) < 5) {
+        goToIndex(currentIdx + 1);
+      }
+      grip = null;
+    });
+    scene.addEventListener("lostpointercapture", () => { grip = null; });
+    render();
   })();
 
   function escapeHtml(value) {

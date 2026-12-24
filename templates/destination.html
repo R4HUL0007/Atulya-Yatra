@@ -5,64 +5,202 @@
 {% block description %}{{ place.short_intro }}{% endblock %}
 
 {% block content %}
-<section class="detail-hero">
-  <img class="bg" src="{{ entity_img(place, 'place', width=2560) }}"
-    srcset="{{ entity_srcset(place, 'place', widths=(1280, 1920, 2560)) }}" sizes="100vw"
-    alt="{{ place.name }}">
-  <div class="scrim"></div>
-  <div class="container dh-inner">
-    {% if place.is_hidden_gem %}<span class="badge gem hero-badge">Hidden Gem</span>{% endif %}
-    <h1>{{ place.name }}</h1>
-    <div class="meta">
-      <span><a href="{{ url_for('pages.state', slug=place.state_slug) }}">{{ place.state }}</a></span>
-      {% if place.region %}<span>{{ place.region }}</span>{% endif %}
-      {% if place.type %}<span>{{ place.type | replace('_',' ') | title }}</span>{% endif %}
-      {% if place.rating %}<span>Rated {{ place.rating }} ({{ place.reviews }} reviews)</span>{% endif %}
+{# ------------------------------------------------------------ Full-Bleed Casa Sol Hero (NO fake sun)
+   Dragging, sliding the ruler, or clicking "View sunset" smoothly crossfades
+   across this destination's real high-res gallery photographs + natural mood. #}
+{% set tod_slides = time_of_day_slides(place, 'place') %}
+{% set hero_photos = [entity_img(place, 'place', width=2560)] %}
+{% for gsrc in gallery[:5] %}
+  {% if gsrc not in hero_photos %}{% set _ = hero_photos.append(gsrc) %}{% endif %}
+{% endfor %}
+<section class="casa-hero" data-study="casa-sol" data-tod="{{ '1' if tod_slides else '0' }}">
+  <div data-stage>
+    <div class="scene" aria-label="{{ place.name }}, {{ place.state }} interactive photo timeline">
+      <div data-part="plate">
+        {% if tod_slides %}
+          {% for s in tod_slides %}
+          <img class="casa-slide{% if loop.first %} active{% endif %}" data-deck-slide
+            data-phase="{{ s.phase }}" data-time="{{ s.time }}" data-credit="{{ s.credit }}"
+            src="{{ s.url }}" alt="{{ place.name }} — {{ s.phase }}"
+            draggable="false">
+          {% endfor %}
+        {% else %}
+          {% for src in hero_photos %}
+          <img class="casa-slide{% if loop.first %} active{% endif %}" data-deck-slide
+            src="{{ src }}" alt="{{ place.name }} view {{ loop.index }}"
+            draggable="false">
+          {% endfor %}
+        {% endif %}
+      </div>
     </div>
-    <p class="hero-summary">{{ place.short_intro }}</p>
-    <div class="detail-assistant-actions">
-      <a class="btn" href="{{ url_for('pages.assistant', plan=place.slug) }}">Plan a trip here</a>
-      {{ ui.directions_button(place, label='Get Directions', classes='btn btn-outline') }}
+
+    <div class="casa-top container">
+      <div class="casa-crumb">
+        {% if place.is_hidden_gem %}<span class="badge gem">Hidden Gem</span>{% endif %}
+        <a href="{{ url_for('pages.state', slug=place.state_slug) }}">{{ place.state }}</a>
+        {% if place.region %}<span>· {{ place.region }}</span>{% endif %}
+      </div>
+      <div class="casa-place">
+        <svg width="15" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>
+        <span>{{ place.state }}, India{% if place.rating %} · Rated {{ place.rating }}{% endif %}</span>
+      </div>
+    </div>
+
+    <div class="casa-center container">
+      <h1>{{ place.name }}</h1>
+      <p class="casa-lead">{{ place.short_intro }}</p>
+      <div class="casa-actions">
+        <a class="btn casa-btn-primary" href="{{ url_for('pages.assistant', plan=place.slug) }}">Plan a trip here</a>
+        {{ ui.directions_button(place, label='Get Directions', classes='casa-btn-glass') }}
+      </div>
+    </div>
+
+    <div class="casa-footer container">
+      <div class="time">
+        {% if tod_slides %}
+        <time data-part="time">{{ tod_slides[0].time }}</time>
+        <span data-part="phase">{{ tod_slides[0].phase }}{% if tod_slides[0].credit %} · {{ tod_slides[0].credit }}{% endif %}</span>
+        {% else %}
+        <time data-part="time">01 / {{ '%02d'|format(hero_photos|length) }}</time>
+        <span data-part="phase">{{ place.name }} · Real photography</span>
+        {% endif %}
+      </div>
+      <div class="rail">
+        {% if tod_slides %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>{% endif %}
+        <label for="casa-sunlight">{{ 'Drag or slide through the day' if tod_slides else 'Drag or slide through photos' }}</label>
+        <div class="track">
+          <input data-part="sunlight" id="casa-sunlight" type="range" min="0" max="1000" value="0" aria-label="Browse photographs of {{ place.name }}">
+        </div>
+        {% if tod_slides %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16A9 9 0 0 1 8 4a9 9 0 1 0 12 12Z"/></svg>{% endif %}
+      </div>
+      <button type="button" class="casa-switch" data-part="switch">
+        <span>{{ 'View night' if tod_slides else 'Next view' }}</span>
+        <svg viewBox="0 0 20 20" width="17" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+      </button>
     </div>
   </div>
-{# Photography is credited on /credits rather than over the image, so the hero
-   stays clean. #}
 </section>
 
-<div class="container section">
+{# ------------------------------------------------------------ 4 Separated Photo Feature Cards #}
+{% set culture_source = place if (place.culture or place.festivals or place.food) else state_fallback %}
+<section class="loc-feature-strip" aria-label="Jump to sections">
+  <div class="container loc-strip-grid">
+    <a class="loc-strip-tile" href="#overview" data-jump-tab="overview">
+      <img loading="lazy" src="{{ entity_img(place, 'place', width=900) }}" alt="" aria-hidden="true">
+      <div class="loc-strip-copy">
+        <strong>Overview &amp; route</strong>
+        <span>What makes {{ place.name }} special</span>
+        <em>Read guide</em>
+      </div>
+    </a>
+    <a class="loc-strip-tile" href="#gallery" data-jump-tab="{{ 'gallery' if gallery else 'overview' }}">
+      <img loading="lazy" src="{{ gallery[0] if gallery else entity_img(place, 'place', width=900) }}" alt="" aria-hidden="true">
+      <div class="loc-strip-copy">
+        <strong>Photo gallery</strong>
+        <span>{{ gallery|length if gallery else 1 }} real photograph{{ 's' if (gallery|length if gallery else 1) != 1 }}</span>
+        <em>Witness views</em>
+      </div>
+    </a>
+    <a class="loc-strip-tile" href="#attractions" data-jump-tab="{{ 'attractions' if (place.attractions or nearby_attractions) else ('hidden-gems' if hidden_gems else 'overview') }}">
+      <img loading="lazy" src="{{ gallery[1] if gallery|length > 1 else entity_img(place, 'place', width=900) }}" alt="" aria-hidden="true">
+      <div class="loc-strip-copy">
+        <strong>Attractions &amp; gems</strong>
+        <span>{{ (place.attractions|length if place.attractions else 0) + (hidden_gems|length if hidden_gems else 0) }} curated highlights nearby</span>
+        <em>Explore stops</em>
+      </div>
+    </a>
+    <a class="loc-strip-tile" href="#culture" data-jump-tab="{{ 'culture' if culture_source else 'feedback' }}">
+      <img loading="lazy" src="{{ gallery[2] if gallery|length > 2 else entity_img(place, 'place', width=900) }}" alt="" aria-hidden="true">
+      <div class="loc-strip-copy">
+        <strong>Culture &amp; food</strong>
+        <span>Local flavours, festivals &amp; stories</span>
+        <em>Discover</em>
+      </div>
+    </a>
+  </div>
+</section>
+
+{# ------------------------------------------------------------ 2-Column Location Atlas Band #}
+{% if place.lat is not none and place.lng is not none %}
+<section class="loc-atlas-band">
+  <div class="container loc-atlas-grid">
+    <div class="loc-atlas-map-col">
+      <div class="eyebrow">Where it sits</div>
+      <h2>Located in {{ place.state }}</h2>
+      <p class="loc-atlas-copy">
+        {% if place.travel_info and place.travel_info.airport %}{{ place.travel_info.airport }}. {% endif %}
+        {% if place.travel_info and place.travel_info.railway %}{{ place.travel_info.railway }}.{% endif %}
+      </p>
+      <div class="loc-map-frame">
+        <iframe title="Map of {{ place.name }}" loading="lazy" referrerpolicy="no-referrer-when-downgrade"
+          src="https://www.openstreetmap.org/export/embed.html?bbox={{ (place.lng - 0.14)|round(5) }}%2C{{ (place.lat - 0.09)|round(5) }}%2C{{ (place.lng + 0.14)|round(5) }}%2C{{ (place.lat + 0.09)|round(5) }}&amp;layer=mapnik&amp;marker={{ place.lat }}%2C{{ place.lng }}"></iframe>
+      </div>
+      <div class="loc-atlas-actions">
+        {{ ui.directions_button(place, label='Open route in Google Maps', classes='btn btn-sm') }}
+        <span class="loc-coords num">{{ '%.4f'|format(place.lat) }}° N, {{ '%.4f'|format(place.lng) }}° E</span>
+      </div>
+    </div>
+
+    <div class="loc-atlas-showcase">
+      <div class="eyebrow">Featured perspective</div>
+      <h2>Why travellers go</h2>
+      <p class="loc-atlas-copy">{{ place.overview | truncate_words(40) }}</p>
+      {% set showcase_img = gallery[1] if gallery|length > 1 else entity_img(place, 'place', width=1200) %}
+      <figure class="loc-showcase-frame">
+        <a href="{{ showcase_img }}" data-lightbox>
+          <img loading="lazy" src="{{ showcase_img }}" alt="Scenic view of {{ place.name }}">
+        </a>
+        <figcaption>{{ place.name }}{% if place.region %}, {{ place.region }}{% endif %} — tap to enlarge</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+{# ------------------------------------------------------------ Tabbed Glass Detail Compartments #}
+<div class="container section section-compact-detail" id="detail-content">
   <div class="layout">
     <div class="main" data-tabscope>
-      {% set culture_source = place if (place.culture or place.festivals or place.food) else state_fallback %}
       <div class="detail-tabs" data-tabs role="tablist">
         <button class="tab" type="button" role="tab" data-tab="overview">Overview</button>
-        {% if gallery %}<button class="tab" type="button" role="tab" data-tab="gallery">Gallery</button>{% endif %}
-        {% if place.attractions or nearby_attractions %}<button class="tab" type="button" role="tab" data-tab="attractions">Attractions</button>{% endif %}
-        {% if hidden_gems %}<button class="tab" type="button" role="tab" data-tab="hidden-gems">Hidden gems</button>{% endif %}
-        {% if culture_source %}<button class="tab" type="button" role="tab" data-tab="culture">Culture &amp; food</button>{% endif %}
-        <button class="tab" type="button" role="tab" data-tab="feedback">Feedback</button>
+        {% if gallery %}<button class="tab" type="button" role="tab" data-tab="gallery">Gallery ({{ gallery|length }})</button>{% endif %}
+        {% if place.attractions or nearby_attractions %}<button class="tab" type="button" role="tab" data-tab="attractions">Nearby Attractions</button>{% endif %}
+        {% if hidden_gems %}<button class="tab" type="button" role="tab" data-tab="hidden-gems">Hidden Gems ({{ hidden_gems|length }})</button>{% endif %}
+        {% if culture_source %}<button class="tab" type="button" role="tab" data-tab="culture">Culture &amp; Food</button>{% endif %}
+        <button class="tab" type="button" role="tab" data-tab="feedback">Traveller Stories</button>
       </div>
 
-      <section class="tab-panel" data-panel="overview">
-        <div class="block prose"><h2>Overview</h2><p>{{ place.overview }}</p></div>
-        {% if place.activities %}<div class="block"><h3>Things to do</h3><div class="pill-row">{% for a in place.activities[:activity_limit] %}<span class="chip activity-chip">{{ a }}</span>{% endfor %}</div></div>{% endif %}
-        {% if place.safety %}<div class="block"><h3>Safety and etiquette</h3><div class="safety-box">
+      <section class="tab-panel" data-panel="overview" id="overview">
+        <div class="block prose glass-surface">
+          <h2>Overview</h2>
+          <p>{{ place.overview }}</p>
+          {% if place.activities %}<div class="pill-row" style="margin-top:16px">{% for a in place.activities[:activity_limit] %}<span class="chip activity-chip">{{ a }}</span>{% endfor %}</div>{% endif %}
+        </div>
+        {% if place.safety %}<div class="block"><div class="safety-box">
+          <h3>Safety &amp; etiquette</h3>
           {% if place.safety.tips %}<strong>Safety tips</strong><ul>{% for t in place.safety.tips %}<li>{{ t }}</li>{% endfor %}</ul>{% endif %}
           {% if place.safety.etiquette %}<strong class="safety-heading">Cultural etiquette</strong><ul>{% for e in place.safety.etiquette %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
           {% if place.safety.emergency %}<p><strong>Emergency:</strong> {{ place.safety.emergency }}</p>{% endif %}
         </div></div>{% endif %}
-        {% if similar %}<div class="block"><h3>Similar destinations</h3><p class="sub">Other places you might enjoy.</p><div class="grid grid-3">{% for s in similar %}{{ ui.place_card(s) }}{% endfor %}</div></div>{% endif %}
+        {% if similar %}<div class="block"><h3>Similar destinations</h3><div class="grid grid-3">{% for s in similar[:3] %}{{ ui.place_card(s) }}{% endfor %}</div></div>{% endif %}
       </section>
 
       {% if gallery %}
-      <section class="tab-panel" data-panel="gallery">
-        <div class="block"><h2>Gallery</h2><p class="sub">{{ gallery|length }} photo{{ 's' if gallery|length != 1 }} of {{ place.name }}.</p><div class="gallery">
-          {% for src in gallery %}<a href="{{ src }}" data-lightbox><img loading="lazy" src="{{ src }}" alt="{{ place.name }} photo {{ loop.index }}"></a>{% endfor %}
-        </div></div>
+      <section class="tab-panel" data-panel="gallery" id="gallery">
+        <div class="block"><h2>Photo Gallery</h2><p class="sub">{{ gallery|length }} photograph{{ 's' if gallery|length != 1 }} of {{ place.name }} — tap any image for fullscreen.</p>
+          <div class="gallery-bento">
+            {% for src in gallery %}
+            <a class="gallery-bento-item{% if loop.first %} gallery-bento-lead{% endif %}" href="{{ src }}" data-lightbox>
+              <img loading="lazy" src="{{ src }}" alt="{{ place.name }} photo {{ loop.index }}">
+            </a>
+            {% endfor %}
+          </div>
+        </div>
       </section>
       {% endif %}
 
       {% if place.attractions or nearby_attractions %}
-      <section class="tab-panel" data-panel="attractions">
+      <section class="tab-panel" data-panel="attractions" id="attractions">
         {% if place.attractions %}
         <div class="block"><h2>Top attractions</h2><p class="sub">Highlights in and around {{ place.name }} — open any for its own guide.</p><div class="grid grid-2">
           {% for a in place.attractions %}<div class="mini-card">
@@ -77,25 +215,25 @@
         </div></div>
         {% endif %}
         {% if nearby_attractions %}
-        <div class="block"><h2>Nearby attractions</h2><p class="sub">Within {{ nearby_radius }} km of {{ place.name }}.</p><div class="grid grid-3">{% for n in nearby_attractions %}{{ ui.place_card(n, show_distance=True, show_directions=True) }}{% endfor %}</div></div>
+        <div class="block"><h2>Nearby attractions within {{ nearby_radius }} km</h2><div class="grid grid-3">{% for n in nearby_attractions %}{{ ui.place_card(n, show_distance=True, show_directions=True) }}{% endfor %}</div></div>
         {% endif %}
       </section>
       {% endif %}
 
       {% if hidden_gems %}
-      <section class="tab-panel" data-panel="hidden-gems">
-        <div class="block"><h2>Nearby hidden gems within {{ gem_radius }} km</h2><p class="sub">Good places that stay off the mainstream trail — blending Atulya Yatra picks, community favourites and discovered candidates.</p>
+      <section class="tab-panel" data-panel="hidden-gems" id="hidden-gems">
+        <div class="block"><h2>Nearby hidden gems within {{ gem_radius }} km</h2><p class="sub">Offbeat spots near {{ place.name }} — blending Atulya Yatra picks, community favourites, and discovered places.</p>
           <div class="gem-grid" id="gems-grid">{% for g in hidden_gems %}{{ ui.gem_card(g) }}{% endfor %}</div>
-          {% if has_more_gems %}<div class="text-center action-row"><button class="btn btn-outline" id="view-more-gems" data-slug="{{ place.slug }}" data-offset="{{ hidden_gems|length }}">View more hidden gems</button></div>{% endif %}
+          {% if has_more_gems %}<div class="action-row"><button class="btn btn-outline" id="view-more-gems" data-slug="{{ place.slug }}" data-offset="{{ hidden_gems|length }}">View more hidden gems</button></div>{% endif %}
         </div>
       </section>
       {% endif %}
 
       {% if culture_source %}
-      <section class="tab-panel" data-panel="culture">
+      <section class="tab-panel" data-panel="culture" id="culture">
         {% set using_own_culture = (culture_source == place) %}
         {% if using_own_culture and place.culture %}
-        <div class="block prose"><h2>Culture and traditions</h2><p>{{ place.culture.summary }}</p>
+        <div class="block prose"><h2>Culture &amp; traditions</h2><p>{{ place.culture.summary }}</p>
           <div class="visual-grid culture-grid">
             {% if place.culture.traditions %}
               {% for tradition in place.culture.traditions[:4] %}{% set src = named_img(tradition, context=place.name ~ ', ' ~ place.state, category='culture') %}<figure class="visual-card"><a data-lightbox href="{{ src }}"><img loading="lazy" src="{{ src }}" alt="{{ tradition }}"></a><figcaption><strong>{{ tradition }}</strong><span>Local tradition</span></figcaption></figure>{% endfor %}
@@ -108,21 +246,21 @@
           </div>
         </div>
         {% elif not using_own_culture and culture_source.culture %}
-        <div class="block prose"><h2>Culture and traditions</h2><p class="sub">{{ place.state }}'s culture — {{ place.name }} doesn't have its own write-up yet.</p><p>{{ culture_source.culture }}</p>
+        <div class="block prose"><h2>Culture &amp; traditions</h2><p class="sub">{{ place.state }}'s culture.</p><p>{{ culture_source.culture }}</p>
           {% set src = named_img(place.state ~ ' traditional culture', context=place.state, category='culture') %}<div class="visual-grid culture-grid"><figure class="visual-card visual-card-wide"><a data-lightbox href="{{ src }}"><img loading="lazy" src="{{ src }}" alt="Culture of {{ place.state }}"></a><figcaption><strong>Culture of {{ place.state }}</strong><span>Representative regional view</span></figcaption></figure></div>
         </div>
         {% endif %}
 
         {% set festivals = place.festivals if using_own_culture else culture_source.festivals %}
         {% if festivals %}
-        <div class="block"><h2>Festivals</h2>{% if not using_own_culture %}<p class="sub">Celebrated across {{ place.state }}.</p>{% endif %}<div class="visual-grid">
-          {% for f in festivals[:festival_limit] %}{% set src = named_img(f.name, context=place.state, category='culture') %}<article class="visual-tile"><a data-lightbox href="{{ src }}"><img loading="lazy" src="{{ src }}" alt="{{ f.name }}"></a><div><span class="tag">{{ f.time }}</span><h4>{{ f.name }}</h4>{% if f.description %}<p>{{ f.description }}{% if f.significance %} <em>{{ f.significance }}</em>{% endif %}</p>{% endif %}</div></article>{% endfor %}
+        <div class="block"><h2>Festivals</h2><div class="visual-grid">
+          {% for f in festivals[:festival_limit] %}{% set src = named_img(f.name, context=place.state, category='culture') %}<article class="visual-tile"><a data-lightbox href="{{ src }}"><img loading="lazy" src="{{ src }}" alt="{{ f.name }}"></a><div><span class="tag">{{ f.time }}</span><h4>{{ f.name }}</h4>{% if f.description %}<p>{{ f.description }}</p>{% endif %}</div></article>{% endfor %}
         </div></div>
         {% endif %}
 
         {% set foods = place.food if using_own_culture else culture_source.food %}
         {% if foods %}
-        <div class="block"><h2>Local food</h2>{% if not using_own_culture %}<p class="sub">Specialties from {{ place.state }}.</p>{% endif %}<div class="visual-grid">
+        <div class="block"><h2>Local food</h2><div class="visual-grid">
           {% for d in foods[:food_limit] %}
             {% set food_name = d.name if d is mapping else d %}
             {% set src = named_img(food_name ~ ' Indian food', context=place.state, category='food') %}
@@ -133,15 +271,30 @@
       </section>
       {% endif %}
 
-      <section class="tab-panel" data-panel="feedback">
-        <div class="block"><h2>Traveller feedback</h2>
-          {% if feedbacks %}{% for fb in feedbacks %}<div class="feedback-item"><div class="fb-head"><span>{{ fb.name }}{% if fb.rating %} · <span class="rating">Rated {{ fb.rating }}</span>{% endif %}</span><span class="fb-date">{{ fb.created_at.strftime('%d %b %Y') }}</span></div><p>{{ fb.comment }}</p></div>{% endfor %}
-          {% else %}<p class="muted">Be the first to share your experience.</p>{% endif %}
+      <section class="tab-panel" data-panel="feedback" id="feedback">
+        <div class="block"><h2>Traveller stories</h2>
+          <p class="sub">Notes and tips shared by travellers who visited {{ place.name }}.</p>
+          {% if feedbacks %}
+          <div class="story-list">
+            {% for fb in feedbacks %}
+            <article class="story-card">
+              <div class="story-avatar" aria-hidden="true">{{ fb.name[:1] | upper }}</div>
+              <div class="story-body">
+                <div class="fb-head">
+                  <span>{{ fb.name }}{% if fb.rating %} · <span class="rating">Rated {{ fb.rating }}/5</span>{% endif %}</span>
+                  <span class="fb-date">{{ fb.created_at.strftime('%d %b %Y') }}</span>
+                </div>
+                <p>{{ fb.comment }}</p>
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+          {% else %}<p class="muted">Be the first to share your experience in {{ place.name }}.</p>{% endif %}
           <form method="POST" action="{{ url_for('pages.submit_feedback', slug=place.slug) }}" class="feedback-form">
-            <div class="field"><label>Your name</label><input name="name" required maxlength="120"></div>
-            <div class="field"><label>Rating (1–5)</label><select name="rating"><option value="">Select rating</option>{% for i in range(5,0,-1) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}</select></div>
-            <div class="field"><label>Your experience</label><textarea name="comment" rows="3" required maxlength="2000"></textarea></div>
-            <button class="btn" type="submit">Share feedback</button>
+            <div class="field"><label for="fb-name">Your name</label><input id="fb-name" name="name" required maxlength="120"></div>
+            <div class="field"><label for="fb-rating">Rating (1–5)</label><select id="fb-rating" name="rating"><option value="">Select rating</option>{% for i in range(5,0,-1) %}<option value="{{ i }}">{{ i }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="fb-comment">Your experience</label><textarea id="fb-comment" name="comment" rows="3" required maxlength="2000"></textarea></div>
+            <button class="btn" type="submit">Share your story</button>
           </form>
         </div>
       </section>
@@ -154,11 +307,11 @@
         {% if place.travel_info.airport %}<li><strong>Airport</strong><span>{{ place.travel_info.airport }}</span></li>{% endif %}
         {% if place.travel_info.railway %}<li><strong>Railway</strong><span>{{ place.travel_info.railway }}</span></li>{% endif %}
         {% if place.travel_info.bus %}<li><strong>Bus</strong><span>{{ place.travel_info.bus }}</span></li>{% endif %}
-        {% if place.travel_info.local_transport %}<li><strong>Getting around</strong><span>{{ place.travel_info.local_transport }}</span></li>{% endif %}
+        {% if place.travel_info.local_transport %}<li><strong>Around</strong><span>{{ place.travel_info.local_transport }}</span></li>{% endif %}
         {% if place.travel_info.budget %}<li><strong>Budget</strong><span>{{ place.travel_info.budget }}</span></li>{% endif %}
       </ul></div>{% endif %}
       {% if place.tags %}<div class="panel"><h3>Good for</h3><div class="pill-row">{% for t in place.tags %}<span class="chip">{{ t }}</span>{% endfor %}</div></div>{% endif %}
-      {% if state %}<div class="panel"><h3>Explore more of {{ state.name }}</h3><p class="muted">{{ state.intro | truncate_words(24) }}</p><a class="btn btn-sm btn-outline" href="{{ url_for('pages.state', slug=state.slug) }}">Open {{ state.name }}</a></div>{% endif %}
+      {% if state %}<div class="panel"><h3>Explore more of {{ state.name }}</h3><p class="muted" style="font-size:.88rem">{{ state.intro | truncate_words(20) }}</p><a class="btn btn-sm btn-outline" href="{{ url_for('pages.state', slug=state.slug) }}">Open {{ state.name }}</a></div>{% endif %}
     </aside>
   </div>
 </div>

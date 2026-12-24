@@ -4,9 +4,9 @@
   <a class="card-media" href="{{ url_for('pages.destination', slug=place.slug) }}">
     <div class="thumb">
       {% if place.is_hidden_gem %}<span class="badge gem">Hidden Gem</span>{% endif %}
-      <img loading="lazy" src="{{ entity_img(place, 'place', width=900) }}"
-        srcset="{{ entity_srcset(place, 'place') }}"
-        sizes="(max-width: 720px) 92vw, (max-width: 1100px) 46vw, 400px"
+      <img loading="lazy" src="{{ entity_img(place, 'place', width=1600) }}"
+        srcset="{{ entity_srcset(place, 'place', widths=(1200, 1800, 2400)) }}"
+        sizes="(max-width: 720px) 92vw, (max-width: 1100px) 46vw, 480px"
         alt="{{ place.name }}">
     </div>
   </a>

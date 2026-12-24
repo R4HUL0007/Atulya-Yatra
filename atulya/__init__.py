@@ -30,6 +30,7 @@ from .images import (
 )
 from .places import GooglePlacesResolver
 from .search import SearchService
+from .time_photos import TimeOfDayPhotoResolver
 from .trip_catalog import TripCatalog
 
 __version__ = "2.0.0"
@@ -83,6 +84,10 @@ def create_app(config_name: str | None = None) -> Flask:
     app.trip_catalog = TripCatalog(store)
     app.search_service = SearchService(store)
     app.places_resolver = GooglePlacesResolver(app.config.get("GOOGLE_MAPS_API_KEY", ""))
+    app.time_photos = TimeOfDayPhotoResolver(
+        unsplash_key=app.config.get("UNSPLASH_ACCESS_KEY", ""),
+        pexels_key=app.config.get("PEXELS_API_KEY", ""),
+    )
     # Optional conversational layer. Absent keys leave the assistant entirely
     # deterministic; it never supplies place facts, only phrasing.
     app.llm = LLMClient.from_config(app.config)
@@ -203,6 +208,19 @@ def _register_template_helpers(app: Flask) -> None:
     def directions_url(entity):
         """Reusable Google Maps directions link for any place-like record."""
         return directions_url_for(entity)
+
+    @app.template_global()
+    def time_of_day_slides(entity, kind="place"):
+        """Real Morning/Afternoon/Evening/Night photos via Unsplash/Pexels when configured."""
+        resolver = getattr(app, "time_photos", None)
+        if not resolver or not resolver.enabled or not isinstance(entity, dict):
+            return None
+        name = str(entity.get("name") or "").strip()
+        if not name:
+            return None
+        day_image = resolve_entity_image(entity, kind, width=2560)
+        state_name = "" if kind == "state" else str(entity.get("state") or "")
+        return resolver.for_location(name, day_image=day_image, state=state_name)
 
     @app.template_filter("truncate_words")
     def truncate_words(text, count=28):

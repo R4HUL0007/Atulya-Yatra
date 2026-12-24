@@ -47,14 +47,47 @@
       return type && slug ? { type, slug } : null;
     }
 
-    function scroll() {
-      body.scrollTop = body.scrollHeight;
+    function hideWelcome() {
+      const welcome = one("[data-chat-welcome]", body);
+      if (welcome) welcome.remove();
+    }
+
+    function scrollToElement(el) {
+      if (!el) return;
+      requestAnimationFrame(() => {
+        const top = el.offsetTop - 16;
+        body.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      });
     }
 
     function addMessage(text, sender) {
-      if (!text) return;
-      body.appendChild(createNode("div", `msg ${sender}`, text));
-      scroll();
+      if (!text) return null;
+      hideWelcome();
+      const row = createNode("div", `ai-row ${sender}`);
+      const bubble = createNode("div", `msg ${sender}`, text);
+      row.appendChild(bubble);
+      body.appendChild(row);
+      if (sender === "user") scrollToElement(row);
+      return row;
+    }
+
+    let typingNode = null;
+    function showTyping() {
+      hideWelcome();
+      removeTyping();
+      const row = createNode("div", "ai-row bot ai-typing-row");
+      const av = createNode("span", "ai-msg-avatar", "अ");
+      av.setAttribute("aria-hidden", "true");
+      const bubble = createNode("div", "msg bot ai-typing");
+      bubble.innerHTML = "<span></span><span></span><span></span>";
+      row.appendChild(av);
+      row.appendChild(bubble);
+      body.appendChild(row);
+      typingNode = row;
+      scrollToElement(row);
+    }
+    function removeTyping() {
+      if (typingNode) { typingNode.remove(); typingNode = null; }
     }
 
     function invokeAction(item, display = true) {
@@ -237,7 +270,7 @@
       if (trip.route_note) wrapper.appendChild(createNode("p", "assistant-route-note", trip.route_note));
       (trip.days || []).forEach((day) => {
         const details = createNode("details", "assistant-day");
-        if (day.day === 1 || variant === "page") details.open = true;
+        if (day.day === 1) details.open = true;
         const summary = createNode("summary");
         summary.appendChild(createNode("span", "assistant-day-number", `Day ${day.day}`));
         summary.appendChild(createNode("strong", "", day.title || "Flexible day"));
@@ -271,34 +304,82 @@
     }
 
     function render(data) {
-      addMessage(data.message, "bot");
-      if (data.location) locationView(data.location);
-      // Sections that accompany an itinerary read as follow-on suggestions, so
-      // they are held back until after the plan is drawn.
+      removeTyping();
+      hideWelcome();
+      const turn = createNode("div", "ai-turn");
+      const headRow = createNode("div", "ai-row bot");
+      const av = createNode("span", "ai-msg-avatar", "अ");
+      av.setAttribute("aria-hidden", "true");
+      const col = createNode("div", "ai-turn-col");
+      const textBubble = createNode("div", "msg bot");
+      col.appendChild(textBubble);
+
+      // Attach rich visual blocks inside this turn container so they stay grouped.
+      const extras = createNode("div", "ai-turn-extras");
+      const prevBody = body;
+      const appendIntoExtras = (fn, arg) => {
+        const before = prevBody.children.length;
+        fn(arg);
+        while (prevBody.children.length > before) {
+          extras.appendChild(prevBody.children[before]);
+        }
+      };
+
+      if (data.location) appendIntoExtras(locationView, data.location);
       const sections = data.sections || [];
       const leading = data.itinerary ? [] : sections;
       data.trailingSections = data.itinerary ? sections : [];
-      leading.forEach(sectionView);
-      guideView(data.guide);
+      leading.forEach((sec) => appendIntoExtras(sectionView, sec));
+      if (data.guide) appendIntoExtras(guideView, data.guide);
       if ((data.cards || []).length) {
         const grid = createNode("div", "assistant-response-grid");
         data.cards.forEach((place) => grid.appendChild(placeCard(place)));
-        body.appendChild(grid);
+        extras.appendChild(grid);
       }
-      if (data.itinerary) itineraryView(data.itinerary);
-      // "You can also check out" belongs after the plan it follows on from.
-      (data.trailingSections || []).forEach(sectionView);
-      if (data.disclaimer) body.appendChild(createNode("p", "assistant-disclaimer", data.disclaimer));
+      if (data.itinerary) appendIntoExtras(itineraryView, data.itinerary);
+      (data.trailingSections || []).forEach((sec) => appendIntoExtras(sectionView, sec));
+      if (data.disclaimer) extras.appendChild(createNode("p", "assistant-disclaimer", data.disclaimer));
+
+      col.appendChild(extras);
+      headRow.appendChild(av);
+      headRow.appendChild(col);
+      turn.appendChild(headRow);
+      body.appendChild(turn);
+
+      // Scroll cleanly to the START of the new AI reply (never yank to the bottom).
+      scrollToElement(turn);
+
+      const fullText = String(data.message || "").trim();
+      const reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (!fullText || reduced) {
+        textBubble.textContent = fullText;
+        extras.classList.add("ready");
+      } else {
+        const words = fullText.split(" ");
+        let idx = 0;
+        const step = Math.max(1, Math.ceil(words.length / 28));
+        const tick = () => {
+          idx = Math.min(words.length, idx + step);
+          textBubble.textContent = words.slice(0, idx).join(" ");
+          if (idx < words.length) {
+            setTimeout(tick, 18);
+          } else {
+            extras.classList.add("ready");
+          }
+        };
+        tick();
+      }
       setOptions(data);
-      scroll();
     }
 
     function setPending(value) {
       pending = value;
       input.disabled = value;
       submitButton.disabled = value;
-      status.textContent = value ? "Finding live places and trusted travel details..." : "";
+      status.textContent = "";
       options.classList.toggle("disabled", value);
+      if (value) showTyping();
+      else removeTyping();
     }
 
     function sendTurn({ message = "", action = null, mode = null } = {}) {
@@ -351,6 +432,7 @@
     function reset() {
       requestNumber += 1;
       pending = false;
+      removeTyping();
       setPending(false);
       const oldSession = sessionId;
       sessionId = "";
@@ -361,7 +443,10 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ session_id: oldSession }),
-      }).finally(() => sendTurn());
+      }).finally(() => {
+        if (variant === "page") window.location.href = "/assistant";
+        else sendTurn();
+      });
     }
 
     form.addEventListener("submit", (event) => {
@@ -393,11 +478,17 @@
         addMessage(`Plan a trip to ${planQuery}`, "user");
         sendTurn({ message: `Plan a trip to ${planQuery}` });
       } else {
-        sendTurn();
+        input.focus();
       }
     }
 
     return {
+      sendPrompt(text) {
+        const message = String(text || "").trim();
+        if (!message || pending) return;
+        addMessage(message, "user");
+        sendTurn({ message });
+      },
       launch(mode, slug) {
         root.dataset.contextType = "destination";
         root.dataset.contextSlug = slug || root.dataset.contextSlug;
@@ -411,6 +502,11 @@
 
   const controllers = new Map();
   all("[data-chat-root]").forEach((root) => controllers.set(root, initAssistant(root)));
+  all("[data-quick-prompt]").forEach((button) => button.addEventListener("click", () => {
+    const root = one("[data-chat-root]");
+    const controller = root ? controllers.get(root) : null;
+    if (controller) controller.sendPrompt(button.dataset.quickPrompt);
+  }));
   all(".assistant-launch").forEach((button) => button.addEventListener("click", () => {
     const root = one('[data-chat-root][data-chat-variant="floating"]');
     const controller = root ? controllers.get(root) : null;

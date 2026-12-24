@@ -3,14 +3,19 @@
 
 {% block content %}
 {# ---------------------------------------------------------------- hero
-   A full-bleed rotating photograph. The scenery is the pitch, so the copy sits
-   on top of it rather than beside it. #}
-<section class="hero hero-nature{% if hero_candidates %} has-media{% endif %}" data-hero>
+   Wayfare-inspired full-bleed cinematic hero:
+   Left: active destination pin, large title, 2-line intro, Plan/Explore CTAs,
+         and frosted search bar.
+   Bottom-right: vertical glass preview cards + prev/next + progress bar + 01/06. #}
+<section class="hero wayfare-hero{% if hero_candidates %} has-media{% endif %}" data-hero>
   <div class="hero-slides">
     {% for h in hero_candidates %}
     <img class="hero-bg{% if loop.first %} active{% endif %}" data-hero-slide
-      data-name="{{ h.name }}" data-state="{{ h.state or 'India' }}"
+      data-name="{{ h.name }}"
+      data-state="{{ h.state or 'India' }}"
+      data-intro="{{ (h.short_intro or h.overview or 'Discover landscapes, nearby attractions and hidden gems across India.') | truncate_words(20) }}"
       data-url="{{ url_for('pages.destination', slug=h.slug) }}"
+      data-plan-url="{{ url_for('pages.assistant', plan=h.slug) }}"
       src="{{ entity_img(h, 'place', width=2560) }}"
       srcset="{{ entity_srcset(h, 'place', widths=(1280, 1920, 2560)) }}"
       sizes="100vw"
@@ -18,39 +23,55 @@
       alt="" aria-hidden="true">
     {% endfor %}
   </div>
-  <div class="hero-scrim" aria-hidden="true"></div>
-  <span class="hero-watermark" data-hero-watermark aria-hidden="true">{{ (hero_place.state if hero_place else 'India') or 'India' }}</span>
+  <div class="wayfare-scrim" aria-hidden="true"></div>
 
-  {% if hero_candidates %}
-  <button type="button" class="hero-edge hero-edge-prev" data-hero-prev aria-label="Previous destination">‹</button>
-  <button type="button" class="hero-edge hero-edge-next" data-hero-next aria-label="Next destination">›</button>
-  {% endif %}
+  <div class="container wayfare-inner">
+    <div class="wayfare-copy">
+      <div class="wayfare-pin">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
+        <span data-hero-pin>{{ (hero_place.state if hero_place else 'India') }} · India</span>
+      </div>
+      <h1 data-hero-title>{{ hero_place.name if hero_place else 'Discover India' }}</h1>
+      <p class="wayfare-lead" data-hero-intro>{{ (hero_place.short_intro if hero_place else 'Mountains, rivers, coastline and forest — search any Indian place for its guide, real photos, nearby attractions and hidden gems.') | truncate_words(22) }}</p>
 
-  <div class="container hero-inner">
-    <div class="hero-copy">
-      <div class="eyebrow hero-eyebrow">Atulya Yatra</div>
-      <h1>Find the India<br>you'd otherwise miss</h1>
-      <p class="tagline devnagari">भारत की अनसुनी कहानियाँ</p>
-      <p class="lead">Mountains, rivers, coastline and forest — search any Indian place to open its guide, with real photos, nearby attractions and hidden gems.</p>
-      {{ ui.search_box('Try Munnar, Spiti, Dawki, or any Indian place...') }}
-      <div class="search-tags">
-        <a href="{{ url_for('pages.place', q='Munnar') }}">Munnar</a>
-        <a href="{{ url_for('pages.place', q='Spiti Valley') }}">Spiti</a>
-        <a href="{{ url_for('pages.place', q='Coorg') }}">Coorg</a>
-        <a href="{{ url_for('pages.place', q='Dawki') }}">Dawki</a>
-        <a href="{{ url_for('pages.place', q='Havelock Island') }}">Havelock</a>
+      <div class="wayfare-actions">
+        <a class="btn wayfare-btn-primary" data-hero-plan href="{{ url_for('pages.assistant', plan=hero_place.slug) if hero_place else url_for('pages.assistant') }}">Plan this trip ↗</a>
+        <a class="wayfare-btn-glass" data-hero-explore href="{{ url_for('pages.destination', slug=hero_place.slug) if hero_place else url_for('pages.destinations') }}">Open guide</a>
+      </div>
+
+      <div class="wayfare-search">
+        {{ ui.search_box('Search any Indian place — Munnar, Spiti, Dawki, Udaipur...') }}
       </div>
     </div>
-  </div>
 
-  {% if hero_candidates %}
-  <div class="hero-dots" data-hero-dots aria-hidden="true"></div>
-  <a class="hero-featured-chip" data-hero-focus href="{{ url_for('pages.destination', slug=hero_place.slug) }}">
-    <span class="hfc-label">In focus</span>
-    <span class="hfc-name" data-hero-focus-name>{{ hero_place.name }}</span>
-    <span class="hfc-go" aria-hidden="true">→</span>
-  </a>
-  {% endif %}
+    {% if hero_candidates %}
+    <div class="wayfare-rail">
+      <div class="wayfare-cards" data-hero-cards>
+        {% for h in hero_candidates[:6] %}
+        <a class="wayfare-card{% if loop.first %} active{% endif %}" data-hero-card="{{ loop.index0 }}"
+          href="{{ url_for('pages.destination', slug=h.slug) }}" aria-label="Open {{ h.name }} guide">
+          <img loading="lazy" src="{{ entity_img(h, 'place', width=1400) }}" alt="{{ h.name }}">
+          <div class="wayfare-card-glass">
+            <span>{{ h.state or 'India' }}</span>
+            <strong>{{ h.name }}</strong>
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      <div class="wayfare-controls">
+        <div class="wayfare-arrows">
+          <button type="button" class="wayfare-arrow" data-hero-prev aria-label="Previous destination">‹</button>
+          <button type="button" class="wayfare-arrow" data-hero-next aria-label="Next destination">›</button>
+        </div>
+        <div class="wayfare-progress" aria-hidden="true"><span data-hero-bar></span></div>
+        <div class="wayfare-counter">
+          <strong data-hero-num>01</strong>
+          <span>/ {{ '%02d'|format(hero_candidates[:6]|length) }}</span>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+  </div>
 </section>
 
 <nav class="section-nav" aria-label="Explore this page"><div class="container section-nav-inner">
@@ -58,17 +79,19 @@
   {% if featured_gems %}<a href="#hidden-gems">Hidden gems</a>{% endif %}
   {% if trending %}<a href="#popular-destinations">Destinations</a>{% endif %}
   {% if trips %}<a href="#trips">Curated trips</a>{% endif %}
-  {% if states %}<a href="#states">States and UTs</a>{% endif %}
+  {% if states %}<a href="#states">States &amp; UTs</a>{% endif %}
 </div></nav>
 
-{# ------------------------------------------------------- landscape themes
-   Four kinds of scenery, each shown as an actual place rather than a label. #}
+{# ------------------------------------------------------- landscape themes #}
 {% if landscape %}
-<section class="section" id="landscapes"><div class="container">
-  <div class="section-head">
-    <div class="eyebrow">Choose your landscape</div>
-    <h2>Pick the scenery, then the place</h2>
-    <p>Most trips start with a feeling: thin mountain air, moving water, salt wind, or forest quiet.</p>
+<section class="section section-compact-home" id="landscapes"><div class="container">
+  <div class="section-head section-head-split">
+    <div>
+      <div class="eyebrow">Choose your landscape</div>
+      <h2>Pick the scenery, then the place</h2>
+      <p>Start with a feeling: thin mountain air, still water, salt wind, or forest quiet.</p>
+    </div>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('pages.destinations') }}">All destinations</a>
   </div>
   <div class="landscape-grid">
     {% for theme in landscape %}
@@ -80,7 +103,7 @@
       <div class="lt-body">
         <strong>{{ theme.title }}</strong>
         <p>{{ theme.blurb }}</p>
-        <span class="lt-place">Pictured: {{ theme.place.name }}{% if theme.place.state %}, {{ theme.place.state }}{% endif %}</span>
+        <span class="lt-place">{{ theme.place.name }}{% if theme.place.state %}, {{ theme.place.state }}{% endif %}</span>
       </div>
     </a>
     {% endfor %}
@@ -89,65 +112,68 @@
 {% endif %}
 
 {# ------------------------------------------------------------ hidden gems #}
-<section class="section section-green" id="hidden-gems"><div class="container">
-  <div class="section-head">
-    <div class="eyebrow">Our reason to exist</div>
-    <h2>India's best hidden gems</h2>
-    <p>Emerald valleys, quiet rivers and offbeat mountain trails most travellers never find.</p>
+<section class="section section-compact-home section-green" id="hidden-gems"><div class="container">
+  <div class="section-head section-head-split">
+    <div>
+      <div class="eyebrow">Off the mainstream trail</div>
+      <h2>India's quiet hidden gems</h2>
+      <p>Emerald valleys, high-altitude villages, and forest trails most travellers miss.</p>
+    </div>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('pages.destinations') }}">Discover more</a>
   </div>
   <div class="grid grid-3">{% for place in featured_gems %}{{ ui.place_card(place, show_directions=True) }}{% endfor %}</div>
-  <div class="text-center action-row"><a class="btn btn-outline" href="{{ url_for('pages.destinations') }}">Discover more places</a></div>
 </div></section>
 
-{# A full-width photographic break, so the page breathes between grids. #}
-{% if band_place %}
-<section class="nature-band">
-  <img loading="lazy" src="{{ entity_img(band_place, 'place', width=2560) }}"
-    srcset="{{ entity_srcset(band_place, 'place', widths=(1280, 1920, 2560)) }}" sizes="100vw"
-    alt="{{ band_place.name }}, {{ band_place.state }}">
-  <div class="nature-band-copy">
-    <span>India in every shade of green</span>
-    <strong>From misty hills to river valleys</strong>
-  </div>
-</section>
-{% endif %}
-
 {# ----------------------------------------------------------- destinations #}
-<section class="section" id="popular-destinations"><div class="container">
-  <div class="section-head">
-    <div class="eyebrow">Scenery first</div>
-    <h2>Destinations worth the journey</h2>
-    <p>Full guides from the Atulya Yatra catalogue, ranked by landscape rather than city size.</p>
+<section class="section section-compact-home" id="popular-destinations"><div class="container">
+  <div class="section-head section-head-split">
+    <div>
+      <div class="eyebrow">Scenery first</div>
+      <h2>Destinations worth the journey</h2>
+      <p>Full guides ranked by landscape and experience rather than city size.</p>
+    </div>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('pages.destinations') }}">Browse all</a>
   </div>
   <div class="grid grid-3">{% for place in trending %}{{ ui.place_card(place) }}{% endfor %}</div>
-  <div class="text-center action-row"><a class="btn btn-outline" href="{{ url_for('pages.destinations') }}">Browse all destinations</a></div>
 </div></section>
 
 {# ----------------------------------------------------------------- trips #}
-<section class="section journey-section" id="trips"><div class="container">
-  <div class="section-head">
-    <div class="eyebrow">Featured journeys</div>
-    <h2>Trips built around real experiences</h2>
-    <p>Curated itineraries, published by the Atulya Yatra team.</p>
+<section class="section section-compact-home journey-section" id="trips"><div class="container">
+  <div class="section-head section-head-split">
+    <div>
+      <div class="eyebrow">Curated journeys</div>
+      <h2>Trips built around real experiences</h2>
+      <p>Multi-day itineraries with day-by-day pacing, local food, and curated stops.</p>
+    </div>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('pages.trips') }}">Explore all trips</a>
   </div>
-  <div class="grid grid-3">{% for trip in trips %}<a class="card" href="{{ url_for('pages.trip', slug=trip.slug) }}">
+  <div class="grid grid-3">{% for trip in trips %}<a class="card trip-card" href="{{ url_for('pages.trip', slug=trip.slug) }}">
     <div class="thumb"><span class="badge">{{ trip.duration_days }} days</span><img loading="lazy" src="{{ entity_img(trip, 'trip', width=900) }}" srcset="{{ entity_srcset(trip, 'trip') }}" sizes="(max-width: 720px) 92vw, (max-width: 1100px) 46vw, 400px" alt="{{ trip.name }}"></div>
-    <div class="body"><h3>{{ trip.name }}</h3><p class="place-desc">{{ trip.overview | truncate_words(20) }}</p><span class="btn btn-sm btn-outline">View itinerary</span></div>
+    <div class="body">
+      <h3>{{ trip.name }}</h3>
+      {% if trip.themes %}<div class="place-state">{{ trip.themes | join(' · ') }}</div>{% endif %}
+      <p class="place-desc">{{ trip.overview | truncate_words(18) }}</p>
+      <div class="card-foot">
+        <span class="muted" style="font-size:.82rem">{{ trip.duration_days }}-day route</span>
+        <span class="btn btn-sm btn-outline">View itinerary</span>
+      </div>
+    </div>
   </a>{% endfor %}</div>
-  <div class="text-center action-row"><a class="btn btn-ghost-dark" href="{{ url_for('pages.trips') }}">Explore all trips</a></div>
 </div></section>
 
 {# ---------------------------------------------------------------- states #}
-<section class="section" id="states"><div class="container">
-  <div class="section-head">
-    <div class="eyebrow">Explore India</div>
-    <h2>States and union territories</h2>
-    <p>Every state has its own pages for destinations, hidden gems, gallery, culture and trips.</p>
+<section class="section section-compact-home" id="states"><div class="container">
+  <div class="section-head section-head-split">
+    <div>
+      <div class="eyebrow">Regional atlas</div>
+      <h2>States and union territories</h2>
+      <p>Every state has dedicated pages for destinations, hidden gems, gallery, culture, and trips.</p>
+    </div>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('pages.states') }}">See all {{ state_total }} states &amp; UTs</a>
   </div>
   <div class="grid grid-4">{% for state in states[:8] %}<a class="card state-card" href="{{ url_for('pages.state', slug=state.slug) }}">
     <div class="thumb" style="aspect-ratio:4/3"><img loading="lazy" src="{{ entity_img(state, 'state', width=900) }}" srcset="{{ entity_srcset(state, 'state', widths=(600, 900, 1400)) }}" sizes="(max-width: 720px) 46vw, 300px" alt="{{ state.name }}"></div>
     <div class="body"><h3>{{ state.name }}</h3></div>
   </a>{% endfor %}</div>
-  <div class="text-center action-row"><a class="btn btn-outline" href="{{ url_for('pages.states') }}">See all {{ state_total }} states and UTs</a></div>
 </div></section>
 {% endblock %}

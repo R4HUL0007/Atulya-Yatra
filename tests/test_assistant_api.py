@@ -76,7 +76,7 @@ class AssistantApiTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         html = page.get_data(as_text=True)
         self.assertIn('data-chat-variant="page"', html)
-        self.assertIn("Build your itinerary", html)
+        self.assertIn("Plan a trip, or just ask", html)
         self.assertIn("js/assistant.js", html)
         # No floating launcher anywhere: the page variant is the only variant.
         self.assertNotIn("data-chat-fab", html)

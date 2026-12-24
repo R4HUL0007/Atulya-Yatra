@@ -1,34 +1,68 @@
-{# `plan_slug` / `plan_query` let a destination page hand its place straight to
-   the assistant, which then opens on the "how many days?" question instead of a
-   generic welcome. See static/js/app assistant boot. #}
+{# Full-screen AI Travel Assistant shell. #}
 {% macro assistant_widget(variant='floating', context_type='', context_slug='', plan_slug='', plan_query='', plan_label='') %}
-<section class="chat-panel {{ 'chat-page-panel' if variant == 'page' }}"
+<section class="chat-panel {{ 'chat-page-panel ai-chat-shell' if variant == 'page' }}"
   data-chat-root data-chat-variant="{{ variant }}"
   data-context-type="{{ context_type }}" data-context-slug="{{ context_slug }}"
   data-plan-slug="{{ plan_slug }}" data-plan-query="{{ plan_query }}"
   data-plan-label="{{ plan_label }}"
   aria-label="Atulya Yatra travel assistant">
-  <header class="chat-head">
-    <span class="avatar" aria-hidden="true">AY</span>
-    <div class="chat-head-copy">
-      <h4>Yatra Assistant</h4>
-      <small>Plans trips · answers travel questions</small>
+  <header class="ai-topbar">
+    <div class="ai-topbar-left">
+      <span class="ai-avatar" aria-hidden="true">अ</span>
+      <div>
+        <h4>Yatra Assistant</h4>
+        <small>India trip planner &amp; travel guide</small>
+      </div>
     </div>
-    <button class="chat-icon-btn" data-chat-reset type="button" aria-label="Start a new conversation">New</button>
-    {% if variant == 'floating' %}
-    <button class="chat-icon-btn" data-chat-close type="button" aria-label="Close assistant">Close</button>
-    {% endif %}
+    <div class="ai-topbar-actions">
+      <button class="ai-new-btn" data-chat-reset type="button" aria-label="Start a new conversation">+ New chat</button>
+      {% if variant == 'floating' %}
+      <button class="ai-new-btn" data-chat-close type="button" aria-label="Close assistant">Close</button>
+      {% endif %}
+    </div>
   </header>
-  <div class="chat-body" data-chat-body role="log" aria-live="polite" aria-relevant="additions"></div>
-  <div class="chat-options" data-chat-options aria-label="Suggested replies"></div>
-  <div class="chat-status" data-chat-status role="status"></div>
-  <form class="chat-composer" data-chat-form>
-    <label class="sr-only" for="chat-input-{{ variant }}">Ask about a place, or plan a trip</label>
-    <input id="chat-input-{{ variant }}" data-chat-input maxlength="1000" autocomplete="off"
-      placeholder="Try “3 days in Jaipur” or “best time for Ladakh”"
-      aria-label="Ask about a place, or plan a trip">
-    <button type="submit">Send</button>
-  </form>
-  <p class="chat-trust">Details can change. Confirm timings and local access before you travel.</p>
+
+  <div class="ai-stream" data-chat-body role="log" aria-live="polite" aria-relevant="additions">
+    {% if variant == 'page' and not plan_slug and not plan_query %}
+    <div class="ai-welcome" data-chat-welcome>
+      <div class="ai-welcome-mark" aria-hidden="true">अ</div>
+      <h1>Plan a trip, or just ask</h1>
+      <p>Tell me where in India you want to go, or tap a starter below.</p>
+      <div class="ai-starter-grid">
+        <button type="button" class="ai-starter-card" data-quick-prompt="3 days in Jaipur">
+          <strong>3 days in Jaipur</strong>
+          <span>Forts, palaces &amp; local food</span>
+        </button>
+        <button type="button" class="ai-starter-card" data-quick-prompt="4 days in Meghalaya for nature">
+          <strong>4 days in Meghalaya</strong>
+          <span>Waterfalls, caves &amp; living roots</span>
+        </button>
+        <button type="button" class="ai-starter-card" data-quick-prompt="Hidden gems near Manali">
+          <strong>Hidden gems near Manali</strong>
+          <span>Quiet valleys off the tourist trail</span>
+        </button>
+        <button type="button" class="ai-starter-card" data-quick-prompt="Best time to visit Ladakh">
+          <strong>Best time for Ladakh</strong>
+          <span>Seasons, passes &amp; high-altitude tips</span>
+        </button>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="ai-dock">
+    <div class="ai-dock-inner">
+      <div class="chat-options ai-chips" data-chat-options aria-label="Suggested replies"></div>
+      <div class="chat-status ai-status" data-chat-status role="status"></div>
+      <form class="chat-composer ai-composer" data-chat-form>
+        <label class="sr-only" for="chat-input-{{ variant }}">Ask about a place, or plan a trip</label>
+        <input id="chat-input-{{ variant }}" data-chat-input maxlength="1000" autocomplete="off"
+          placeholder="Message Yatra Assistant… (e.g. “3 days in Spiti” or “what to eat in Udaipur”)"
+          aria-label="Ask about a place, or plan a trip">
+        <button type="submit" aria-label="Send message">Send</button>
+      </form>
+      <p class="ai-disclaimer">Grounded in curated Atulya Yatra guides · Confirm local timings before travel.</p>
+    </div>
+  </div>
 </section>
 {% endmacro %}

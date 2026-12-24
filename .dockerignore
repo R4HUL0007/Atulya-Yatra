@@ -17,6 +17,7 @@ instance/
 .gitignore
 
 # Editor/OS noise
+.agents/
 .vscode/
 .idea/
 *.log

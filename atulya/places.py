@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import math
 import re
+import threading
 from typing import Optional
 from urllib.parse import urlparse
 
 import requests
+from requests.adapters import HTTPAdapter
 
 _PHOTO_NAME_RE = re.compile(r"^places/[^/]+/photos/[^/]+$")
 
@@ -59,11 +61,26 @@ class GooglePlacesResolver:
 
     def __init__(self, api_key: str, *, session: Optional[requests.Session] = None):
         self.api_key = (api_key or "").strip()
-        self.session = session or requests.Session()
+        self._custom_session = session
+        self._local = threading.local()
+        self._lock = threading.Lock()
         self._cache: dict[str, Optional[dict]] = {}
         self._nearby_cache: dict[tuple, list[dict]] = {}
         self._photo_cache: dict[str, Optional[str]] = {}
         self._text_cache: dict[tuple, list[dict]] = {}
+
+    @property
+    def session(self) -> requests.Session:
+        if self._custom_session is not None:
+            return self._custom_session
+        sess = getattr(self._local, "session", None)
+        if sess is None:
+            sess = requests.Session()
+            adapter = HTTPAdapter(pool_connections=32, pool_maxsize=32)
+            sess.mount("https://", adapter)
+            sess.mount("http://", adapter)
+            self._local.session = sess
+        return sess
 
     @property
     def enabled(self) -> bool:
@@ -281,14 +298,8 @@ class GooglePlacesResolver:
         ]
         return min(len(names), max_count)
 
-    def photo_uri_for(
-        self, place: dict, *, max_width: int = 1440, index: int = 0
-    ) -> Optional[str]:
-        """Resolve a Places photo to a credential-free HTTPS media URI."""
-        photo_name = self.photo_name_for(place, index=index)
-        if not photo_name:
-            return None
-        width = max(320, min(int(max_width), 2560))
+    def _fetch_media_uri(self, photo_name: str, width: int) -> Optional[str]:
+        """Resolve a single Places photo resource name to a credential-free HTTPS URI."""
         cache_key = f"{photo_name}@{width}"
         if cache_key in self._photo_cache:
             return self._photo_cache[cache_key]
@@ -309,14 +320,59 @@ class GooglePlacesResolver:
         self._photo_cache[cache_key] = uri
         return uri
 
+    def photo_uri_for(
+        self, place: dict, *, max_width: int = 2400, index: int = 0
+    ) -> Optional[str]:
+        """Resolve a Places photo to a credential-free HTTPS media URI.
+
+        Persisted photo resource names in JSON can expire (HTTP 400/404 from
+        Google Places). When a persisted resource fails, recover automatically
+        by re-resolving the place by name to obtain fresh photo references.
+        """
+        width = max(640, min(int(max_width), 4800))
+        photo_name = self.photo_name_for(place, index=index)
+        if not photo_name:
+            return None
+        uri = self._fetch_media_uri(photo_name, width)
+        if uri:
+            return uri
+
+        # If a persisted photo reference expired, refresh via live text search.
+        if place.get("google_photo_names") and place.get("name"):
+            query = ", ".join(
+                part for part in (place.get("name"), place.get("state")) if part
+            )
+            resolved = self.resolve(query)
+            fresh_names = [
+                name for name in ((resolved or {}).get("google_photo_names") or [])
+                if self._valid_photo_name(name)
+            ]
+            if fresh_names:
+                fresh = fresh_names[max(0, int(index)) % len(fresh_names)]
+                if fresh != photo_name:
+                    return self._fetch_media_uri(fresh, width)
+        return None
+
     @staticmethod
     def _is_india(place: dict) -> bool:
         components = place.get("addressComponents") or []
+        has_country = False
         for component in components:
             if "country" in (component.get("types") or []):
+                has_country = True
                 return str(component.get("shortText") or "").upper() == "IN"
         address = str(place.get("formattedAddress") or "").lower()
-        return "india" in address or address.endswith(" in")
+        if "india" in address or address.endswith(" in"):
+            return True
+        # Google Places omits country="IN" on some Jammu & Kashmir and Ladakh
+        # records (e.g. "Dal Lake, Srinagar"). When no foreign country tag is
+        # present, accept coordinates inside India's bounding box.
+        if not has_country:
+            loc = place.get("location") or {}
+            lat, lng = loc.get("latitude"), loc.get("longitude")
+            if isinstance(lat, (int, float)) and isinstance(lng, (int, float)):
+                return 6.0 <= float(lat) <= 37.5 and 68.0 <= float(lng) <= 97.5
+        return False
 
     @staticmethod
     def _nearby_intro(place: dict, origin: dict) -> str:

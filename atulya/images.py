@@ -132,18 +132,15 @@ def resolve_entity_image(
         if hero and (hero.startswith("http://") or hero.startswith("https://")):
             return hero
         if hero and _static_file_exists(hero):
-            # Cards ask for a modest width; serving them the hero-sized file
-            # wastes most of the bytes, so use the smaller copy when one exists.
-            card = _entity_card_image(entity)
-            if width and int(width) <= 1000 and card and _static_file_exists(card):
-                return url_for("static", filename=f"images/{card}")
+            # Always serve the full-resolution hero photograph so cards and
+            # banners stay razor-sharp on retina / HiDPI displays.
             return url_for("static", filename=f"images/{hero}")
     resolver = getattr(current_app, "places_resolver", None)
     slug = entity.get("slug")
     if kind in _ENTITY_KINDS and resolver and resolver.enabled and slug:
         params = {"kind": kind, "slug": slug, "photo": max(0, int(photo_index))}
         if width:
-            params["w"] = max(320, min(int(width), 2560))
+            params["w"] = max(800, min(int(width), 4800))
         return url_for("media.entity_photo", **params)
     return resolve_image(hero, name=entity.get("name", ""), category=category)
 
@@ -166,26 +163,13 @@ def resolve_entity_srcset(
         if stand_in:
             return resolve_entity_srcset(stand_in, "place", photo_index, widths)
     if hero:
-        # Curated heroes are downloaded in two sizes. When both are on disk we
-        # can offer a real choice, so a card is not forced to pull the
-        # hero-sized file. Absolute remote URLs have no width to vary.
-        card = _entity_card_image(entity)
-        if (
-            not hero.startswith("http")
-            and card
-            and _static_file_exists(hero)
-            and _static_file_exists(card)
-        ):
-            small = url_for("static", filename=f"images/{card}")
-            large = url_for("static", filename=f"images/{hero}")
-            return f"{small} 900w, {large} 1600w"
         return ""
     resolver = getattr(current_app, "places_resolver", None)
     slug = entity.get("slug")
     if not (kind in _ENTITY_KINDS and resolver and resolver.enabled and slug):
         return ""
     candidates = []
-    for width in sorted({max(320, min(int(w), 2560)) for w in widths}):
+    for width in sorted({max(800, min(int(w), 4800)) for w in widths}):
         url = url_for(
             "media.entity_photo",
             kind=kind,
@@ -198,15 +182,13 @@ def resolve_entity_srcset(
 
 
 def resolve_entity_gallery(
-    entity: dict, kind: str = "place", limit: int = 10, width: int = 1600
+    entity: dict, kind: str = "place", limit: int = 12, width: int = 2200
 ) -> list[str]:
-    """Distinct photo URLs for a gallery, in order, with no repeats.
+    """Distinct, high-resolution photo URLs for a gallery (up to 12 photos).
 
-    Galleries previously indexed into `resolve_entity_image`, which returns the
-    single downloaded hero for every index — so a "10 photo" gallery showed the
-    same picture ten times. Photos are gathered from the sources that actually
-    hold them: the hero (one), any curated gallery files that exist on disk, and
-    then Google Places, which is the only source with several per place.
+    Combines curated hero/gallery assets, Unsplash editorial landscape photos
+    (when configured), and Google Places' top-ranked high-res photos so every
+    destination has a rich, sharp 9–12 photo gallery.
     """
     if not isinstance(entity, dict):
         return []
@@ -228,6 +210,13 @@ def resolve_entity_gallery(
         if isinstance(relative, str) and _static_file_exists(relative):
             add(url_for("static", filename=f"images/{relative}"))
 
+    # Pull top editorial landscape photos from Unsplash when configured.
+    time_photos = getattr(current_app, "time_photos", None)
+    if time_photos and time_photos.enabled and entity.get("name") and len(urls) < limit:
+        state_name = "" if kind == "state" else str(entity.get("state") or "")
+        for u in time_photos.gallery_for(str(entity["name"]), state=state_name, limit=min(8, limit - len(urls))):
+            add(u)
+
     resolver = getattr(current_app, "places_resolver", None)
     slug = entity.get("slug")
     if kind in _ENTITY_KINDS and resolver and resolver.enabled and slug and len(urls) < limit:
@@ -239,7 +228,7 @@ def resolve_entity_gallery(
                     kind=kind,
                     slug=slug,
                     photo=index,
-                    w=max(320, min(int(width), 2560)),
+                    w=max(800, min(int(width), 4800)),
                 )
             )
     return urls
@@ -302,8 +291,8 @@ def external_photo_url(photo_name: str, width: int | None = None) -> str | None:
     token = serializer.dumps({"photo": photo_name})
     params = {"token": token}
     if width:
-        # Matches the Places media cap so full-bleed live heroes stay sharp.
-        params["w"] = max(320, min(int(width), 2560))
+        # Matches the Places media cap so full-bleed live heroes stay razor-sharp.
+        params["w"] = max(800, min(int(width), 4800))
     return url_for("media.external_photo", **params)
 
 

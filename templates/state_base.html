@@ -1,8 +1,4 @@
-{# Shared shell for every state page.
-
-   Each part of a state (destinations, gems, gallery, culture, trips, tips) is a
-   real page with its own URL rather than an anchor on one long page, so it can
-   be linked, bookmarked and paged independently. #}
+{# Shared shell for every state page — full-bleed sun-free Casa Sol Hero. #}
 {% extends "base.html" %}
 
 {% block title %}{{ self.state_section() }} — {{ state.name }} — Atulya Yatra{% endblock %}
@@ -11,23 +7,78 @@
 {% block state_section %}Overview{% endblock %}
 
 {% block content %}
-<section class="state-hero">
-  <img class="bg" src="{{ entity_img(state, 'state', width=2560) }}"
-    srcset="{{ entity_srcset(state, 'state', widths=(1280, 1920, 2560)) }}" sizes="100vw"
-    alt="{{ state.name }}">
-  <div class="scrim"></div>
-  <div class="container sh-inner">
-    <div class="eyebrow hero-eyebrow">
-      {{ 'Union Territory' if state.type == 'union_territory' else 'State' }} · {{ self.state_section() }}
+{% set tod_slides = time_of_day_slides(state, 'state') %}
+{% set state_slides = [entity_img(state, 'state', width=2560)] %}
+{% if state_gallery is defined and state_gallery %}
+  {% for tile in state_gallery[:5] %}
+    {% if tile.image and tile.image not in state_slides %}{% set _ = state_slides.append(tile.image) %}{% endif %}
+  {% endfor %}
+{% endif %}
+<section class="casa-hero state-casa-hero" data-study="casa-sol" data-tod="{{ '1' if tod_slides else '0' }}">
+  <div data-stage>
+    <div class="scene" aria-label="{{ state.name }} interactive photo timeline">
+      <div data-part="plate">
+        {% if tod_slides %}
+          {% for s in tod_slides %}
+          <img class="casa-slide{% if loop.first %} active{% endif %}" data-deck-slide
+            data-phase="{{ s.phase }}" data-time="{{ s.time }}" data-credit="{{ s.credit }}"
+            src="{{ s.url }}" alt="{{ state.name }} — {{ s.phase }}"
+            draggable="false">
+          {% endfor %}
+        {% else %}
+          {% for src in state_slides %}
+          <img class="casa-slide{% if loop.first %} active{% endif %}" data-deck-slide
+            src="{{ src }}" alt="{{ state.name }} view {{ loop.index }}"
+            draggable="false">
+          {% endfor %}
+        {% endif %}
+      </div>
     </div>
-    <h1>{% block state_heading %}{{ state.name }}{% endblock %}</h1>
-    <p class="hero-summary">{% block state_lead %}{{ state.intro }}{% endblock %}</p>
-    <div class="meta hero-meta">
-      {% if state.languages %}<span>Languages: {{ state.languages | join(', ') }}</span>{% endif %}
-      {% if state.best_time_to_visit %}<span>Best time: {{ state.best_time_to_visit }}</span>{% endif %}
+
+    <div class="casa-top container">
+      <div class="casa-crumb">
+        <a href="{{ url_for('pages.states') }}">States &amp; UTs</a>
+        <span>· {{ 'Union Territory' if state.type == 'union_territory' else 'State' }} · {{ self.state_section() }}</span>
+      </div>
+      <div class="casa-place">
+        <svg width="15" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>
+        <span>{{ state.name }}, India</span>
+      </div>
+    </div>
+
+    <div class="casa-center container">
+      <h1>{% block state_heading %}{{ state.name }}{% endblock %}</h1>
+      <p class="casa-lead">{% block state_lead %}{{ state.intro }}{% endblock %}</p>
+      <div class="casa-meta-pills">
+        {% if state.languages %}<span>Languages: {{ state.languages | join(', ') }}</span>{% endif %}
+        {% if state.best_time_to_visit %}<span>Best time: {{ state.best_time_to_visit }}</span>{% endif %}
+      </div>
+    </div>
+
+    <div class="casa-footer container">
+      <div class="time">
+        {% if tod_slides %}
+        <time data-part="time">{{ tod_slides[0].time }}</time>
+        <span data-part="phase">{{ tod_slides[0].phase }}{% if tod_slides[0].credit %} · {{ tod_slides[0].credit }}{% endif %}</span>
+        {% else %}
+        <time data-part="time">01 / {{ '%02d'|format(state_slides|length) }}</time>
+        <span data-part="phase">{{ state.name }} · Real photography</span>
+        {% endif %}
+      </div>
+      <div class="rail">
+        {% if tod_slides %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>{% endif %}
+        <label for="state-sunlight">{{ 'Drag or slide through the day' if tod_slides else 'Drag or slide through photos' }}</label>
+        <div class="track">
+          <input data-part="sunlight" id="state-sunlight" type="range" min="0" max="1000" value="0" aria-label="Browse photographs of {{ state.name }}">
+        </div>
+        {% if tod_slides %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16A9 9 0 0 1 8 4a9 9 0 1 0 12 12Z"/></svg>{% endif %}
+      </div>
+      <button type="button" class="casa-switch" data-part="switch">
+        <span>{{ 'View night' if tod_slides else 'Next view' }}</span>
+        <svg viewBox="0 0 20 20" width="17" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+      </button>
     </div>
   </div>
-{# Credited on /credits, not over the photograph. #}
 </section>
 
 <nav class="section-nav state-nav" aria-label="{{ state.name }} pages"><div class="container section-nav-inner">

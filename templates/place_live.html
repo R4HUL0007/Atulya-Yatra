@@ -1,40 +1,103 @@
 {% extends "base.html" %}
 {% import "_macros.html" as ui %}
 {% block title %}{{ place.name }} — Atulya Yatra{% endblock %}
-{% block description %}Live travel details for {{ place.name }}: location, nearby attractions and nearby hidden gems.{% endblock %}
+{% block description %}Live travel details for {{ place.name }}: location, real photography, nearby attractions and nearby hidden gems.{% endblock %}
 
 {% block content %}
-<section class="detail-hero">
-  <img class="bg" src="{{ hero_image }}" alt="{{ place.name }}">
-  <div class="scrim"></div>
-  <div class="container dh-inner">
-    <span class="badge hero-badge">Live result</span>
-    <h1>{{ place.name }}</h1>
-    <div class="meta">
-      {% if place.address %}<span>{{ place.address }}</span>{% endif %}
-      {% if place.type %}<span>{{ place.type | replace('_',' ') | title }}</span>{% endif %}
-      {% if place.rating %}<span>Rated {{ place.rating }}{% if place.reviews %} ({{ '{:,}'.format(place.reviews) }} reviews){% endif %}</span>{% endif %}
+{# Dynamic Casa Sol Hero for ANY live/unlimited Indian location.
+   Uses Unsplash Morning/Afternoon/Golden Hour/Night photos when available,
+   and seamlessly falls back to all live Google Places gallery photos. #}
+{% set live_entity = {'name': place.name, 'state': linked_state.name if linked_state else ''} %}
+{% set tod_slides = time_of_day_slides(live_entity, 'place') %}
+{% set hero_photos = [hero_image] %}
+{% for gsrc in gallery[:5] %}
+  {% if gsrc not in hero_photos %}{% set _ = hero_photos.append(gsrc) %}{% endif %}
+{% endfor %}
+<section class="casa-hero" data-study="casa-sol" data-tod="{{ '1' if tod_slides else '0' }}">
+  <div data-stage>
+    <div class="scene" aria-label="{{ place.name }} interactive photo timeline">
+      <div data-part="plate">
+        {% if tod_slides %}
+          {% for s in tod_slides %}
+          <img class="casa-slide{% if loop.first %} active{% endif %}" data-deck-slide
+            data-phase="{{ s.phase }}" data-time="{{ s.time }}" data-credit="{{ s.credit }}"
+            src="{{ s.url if s.phase != 'Afternoon' else hero_image }}" alt="{{ place.name }} — {{ s.phase }}"
+            draggable="false">
+          {% endfor %}
+        {% else %}
+          {% for src in hero_photos %}
+          <img class="casa-slide{% if loop.first %} active{% endif %}" data-deck-slide
+            src="{{ src }}" alt="{{ place.name }} view {{ loop.index }}"
+            draggable="false">
+          {% endfor %}
+        {% endif %}
+      </div>
     </div>
-    <div class="detail-assistant-actions">
-      {{ ui.directions_button(place, label='Get Directions', classes='btn') }}
-      {% if place.google_maps_url %}<a class="btn btn-outline" href="{{ place.google_maps_url }}" target="_blank" rel="noopener noreferrer">Open in Google Maps</a>{% endif %}
-      <a class="btn btn-outline" href="{{ url_for('pages.assistant', plan_name=place.name) }}">Plan a trip here</a>
+
+    <div class="casa-top container">
+      <div class="casa-crumb">
+        <span class="badge">Live discovery</span>
+        {% if linked_state %}<a href="{{ url_for('pages.state', slug=linked_state.slug) }}">{{ linked_state.name }}</a>{% endif %}
+      </div>
+      <div class="casa-place">
+        <svg width="15" height="17" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg>
+        <span>{{ place.address or 'India' }}{% if place.rating %} · Rated {{ place.rating }}{% endif %}</span>
+      </div>
+    </div>
+
+    <div class="casa-center container">
+      <h1>{{ place.name }}</h1>
+      {% if place.type or place.rating %}
+      <p class="casa-lead">
+        {% if place.type %}{{ place.type | replace('_',' ') | title }}{% endif %}
+        {% if place.rating %} · Rated {{ place.rating }}{% if place.reviews %} ({{ '{:,}'.format(place.reviews) }} reviews){% endif %}{% endif %}
+      </p>
+      {% endif %}
+      <div class="casa-actions">
+        <a class="btn casa-btn-primary" href="{{ url_for('pages.assistant', plan_name=place.name) }}">Plan a trip here</a>
+        {{ ui.directions_button(place, label='Get Directions', classes='casa-btn-glass') }}
+        {% if place.google_maps_url %}<a class="casa-btn-glass" href="{{ place.google_maps_url }}" target="_blank" rel="noopener noreferrer">Google Maps</a>{% endif %}
+      </div>
+    </div>
+
+    <div class="casa-footer container">
+      <div class="time">
+        {% if tod_slides %}
+        <time data-part="time">{{ tod_slides[0].time }}</time>
+        <span data-part="phase">{{ tod_slides[0].phase }}{% if tod_slides[0].credit %} · {{ tod_slides[0].credit }}{% endif %}</span>
+        {% else %}
+        <time data-part="time">01 / {{ '%02d'|format(hero_photos|length) }}</time>
+        <span data-part="phase">{{ place.name }} · Live photography</span>
+        {% endif %}
+      </div>
+      <div class="rail">
+        {% if tod_slides %}<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>{% endif %}
+        <label for="live-sunlight">{{ 'Drag or slide through the day' if tod_slides else 'Drag or slide through photos' }}</label>
+        <div class="track">
+          <input data-part="sunlight" id="live-sunlight" type="range" min="0" max="1000" value="0" aria-label="Browse photographs of {{ place.name }}">
+        </div>
+        {% if tod_slides %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 16A9 9 0 0 1 8 4a9 9 0 1 0 12 12Z"/></svg>{% endif %}
+      </div>
+      <button type="button" class="casa-switch" data-part="switch">
+        <span>{{ 'View night' if tod_slides else 'Next view' }}</span>
+        <svg viewBox="0 0 20 20" width="17" aria-hidden="true"><path d="M3 10h14m-6-6 6 6-6 6"/></svg>
+      </button>
     </div>
   </div>
 </section>
 
-<div class="container section" data-tabscope>
+<div class="container section section-compact-detail" data-tabscope>
   <div class="detail-tabs" data-tabs role="tablist">
     <button class="tab" type="button" role="tab" data-tab="overview">Overview</button>
-    {% if gallery %}<button class="tab" type="button" role="tab" data-tab="gallery">Photos</button>{% endif %}
-    {% if nearby %}<button class="tab" type="button" role="tab" data-tab="nearby">Nearby attractions</button>{% endif %}
-    {% if hidden_gems %}<button class="tab" type="button" role="tab" data-tab="hidden-gems">Hidden gems</button>{% endif %}
+    {% if gallery %}<button class="tab" type="button" role="tab" data-tab="gallery">Photos ({{ gallery|length }})</button>{% endif %}
+    {% if nearby %}<button class="tab" type="button" role="tab" data-tab="nearby">Nearby attractions ({{ nearby|length }})</button>{% endif %}
+    {% if hidden_gems %}<button class="tab" type="button" role="tab" data-tab="hidden-gems">Hidden gems ({{ hidden_gems|length }})</button>{% endif %}
     {% if linked_state %}<button class="tab" type="button" role="tab" data-tab="state">State guide</button>{% endif %}
   </div>
 
   <section class="tab-panel" data-panel="overview">
-    <p class="live-note">These details come live from Google Places. Atulya Yatra shows factual location data only and never invents information — confirm timings and access before you travel.</p>
-    <div class="block"><h2>About this location</h2>
+    <p class="live-note">Resolved dynamically via Google Places &amp; Unsplash — factual location details only, confirm timings and access before you travel.</p>
+    <div class="block glass-surface"><h2>About {{ place.name }}</h2>
       <ul class="info-list">
         {% if place.address %}<li><strong>Address</strong><span>{{ place.address }}</span></li>{% endif %}
         {% if place.type %}<li><strong>Type</strong><span>{{ place.type | replace('_',' ') | title }}</span></li>{% endif %}
@@ -45,15 +108,21 @@
 
   {% if gallery %}
   <section class="tab-panel" data-panel="gallery">
-    <div class="block"><h2>Photos</h2><div class="gallery">
-      {% for photo in gallery %}<a href="{{ photo }}" data-lightbox><img loading="lazy" src="{{ photo }}" alt="{{ place.name }} photo {{ loop.index }}"></a>{% endfor %}
-    </div></div>
+    <div class="block"><h2>Photo Gallery</h2>
+      <div class="gallery-bento">
+        {% for photo in gallery %}
+        <a class="gallery-bento-item{% if loop.first %} gallery-bento-lead{% endif %}" href="{{ photo }}" data-lightbox>
+          <img loading="lazy" src="{{ photo }}" alt="{{ place.name }} photo {{ loop.index }}">
+        </a>
+        {% endfor %}
+      </div>
+    </div>
   </section>
   {% endif %}
 
   {% if nearby %}
   <section class="tab-panel" data-panel="nearby">
-    <div class="block"><h2>Nearby attractions</h2><p class="sub">Within {{ config.NEARBY_ATTRACTION_RADIUS_KM }} km, discovered through Google Places — open any for its own detail page.</p>
+    <div class="block"><h2>Nearby attractions</h2><p class="sub">Within {{ config.NEARBY_ATTRACTION_RADIUS_KM }} km — open any for its own live page.</p>
       <div class="gem-grid">
         {% for n in nearby %}
         <article class="gem-card">
@@ -80,7 +149,7 @@
 
   {% if hidden_gems %}
   <section class="tab-panel" data-panel="hidden-gems">
-    <div class="block"><h2>Nearby hidden gems within {{ config.HIDDEN_GEM_RADIUS_KM }} km</h2><p class="sub">Good places that stay off the mainstream trail — Atulya Yatra picks, community favourites and discovered candidates.</p>
+    <div class="block"><h2>Nearby hidden gems within {{ config.HIDDEN_GEM_RADIUS_KM }} km</h2><p class="sub">Offbeat spots near {{ place.name }} — blending Atulya Yatra picks, community favourites, and discovered candidates.</p>
       <div class="gem-grid">{% for g in hidden_gems %}{{ ui.gem_card(g) }}{% endfor %}</div>
     </div>
   </section>
@@ -88,7 +157,7 @@
 
   {% if linked_state %}
   <section class="tab-panel" data-panel="state">
-    <div class="block"><h2>Explore the wider state</h2>
+    <div class="block"><h2>Explore {{ linked_state.name }}</h2>
       <div class="state-teaser">
         <img loading="lazy" src="{{ entity_img(linked_state, 'state') }}" alt="{{ linked_state.name }}">
         <div><h3>{{ linked_state.name }}</h3><p>{{ linked_state.intro | truncate_words(30) }}</p><a class="btn btn-sm btn-outline" href="{{ url_for('pages.state', slug=linked_state.slug) }}">Open {{ linked_state.name }} guide</a></div>

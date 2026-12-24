@@ -95,6 +95,26 @@ class Config:
         or ""
     ).strip()
 
+    # Optional Unsplash / Pexels keys for real Morning, Evening & Night hero photos.
+    # Leave unset to keep the clean untinted gallery scrubber.
+    UNSPLASH_ACCESS_KEY = (
+        os.environ.get("UNSPLASH_ACCESS_KEY")
+        or os.environ.get("UNPLASH_ACCESS_KEY")
+        or ""
+    ).strip()
+    PEXELS_API_KEY = (os.environ.get("PEXELS_API_KEY") or "").strip()
+
+    # Private email notifications for Contact & Add-a-Gem forms (never exposed to UI).
+    MAX_CONTENT_LENGTH = 10 * 1024 * 1024
+    NOTIFY_EMAIL = (os.environ.get("ATULYA_NOTIFY_EMAIL") or "").strip()
+    SMTP_HOST = (os.environ.get("SMTP_HOST") or "smtp.gmail.com").strip()
+    try:
+        SMTP_PORT = int(os.environ.get("SMTP_PORT") or 587)
+    except (TypeError, ValueError):
+        SMTP_PORT = 587
+    SMTP_USERNAME = (os.environ.get("SMTP_USERNAME") or "").strip()
+    SMTP_PASSWORD = (os.environ.get("SMTP_PASSWORD") or "").strip()
+
     # Optional language model, used only to word replies about facts the app
     # already holds — never to invent place data. Absent keys simply leave the
     # assistant fully deterministic. See atulya/llm.py for the boundary.
