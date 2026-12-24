@@ -10,9 +10,9 @@
   {% endif %}
   <div class="scrim"></div>
   <div class="container sh-inner">
-    <div class="eyebrow hero-eyebrow">Trending in {{ month }}</div>
+    <div class="eyebrow hero-eyebrow">Trending in {{ month }} · Updated {{ updated_date }}{% if live_feeds_active %} · Live signals{% endif %}</div>
     <h1 style="color:#fff">Trending Destinations in India</h1>
-    <p class="hero-summary" style="max-width:620px">Ranked dynamically by {{ month }} seasonal fit, traveller ratings, and discovery momentum across India.</p>
+    <p class="hero-summary" style="max-width:620px">Continuously refreshed from live India travel trends, {{ month }} festivals &amp; peak season, and traveller ratings.</p>
   </div>
 </section>
 
@@ -40,7 +40,7 @@
       </a>
       <div class="body">
         <a class="card-title" href="{{ url_for('pages.destination', slug=place.slug) }}"><h3>{{ place.name }}</h3></a>
-        <div class="place-state">{{ place.state }}{% if place.region %} · {{ place.region }}{% endif %}</div>
+        <div class="place-state">{{ place.state }}{% if place.trend_reason %} · {{ place.trend_reason }}{% endif %}</div>
         <p class="place-desc">{{ place.short_intro or (place.overview | truncate_words(22)) }}</p>
         <div class="card-foot">
           {% if place.rating %}<span class="rating">Rated {{ place.rating }}</span>{% else %}<span></span>{% endif %}

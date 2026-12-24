@@ -31,6 +31,7 @@ from .images import (
 from .places import GooglePlacesResolver
 from .search import SearchService
 from .time_photos import TimeOfDayPhotoResolver
+from .trends import LiveTrendingService
 from .trip_catalog import TripCatalog
 
 __version__ = "2.0.0"
@@ -88,6 +89,7 @@ def create_app(config_name: str | None = None) -> Flask:
         unsplash_key=app.config.get("UNSPLASH_ACCESS_KEY", ""),
         pexels_key=app.config.get("PEXELS_API_KEY", ""),
     )
+    app.trending_service = LiveTrendingService()
     # Optional conversational layer. Absent keys leave the assistant entirely
     # deterministic; it never supplies place facts, only phrasing.
     app.llm = LLMClient.from_config(app.config)

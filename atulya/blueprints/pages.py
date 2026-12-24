@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import copy
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 import math
 import random
 import re
@@ -258,6 +258,17 @@ def _best_hidden_gems(gems, count=6):
     return (rank(scenic_shot) + rank(other_shot) + rank(unshot))[:count]
 
 
+def _recent_feedback_counts(days: int = 30) -> dict[str, int]:
+    cutoff = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=days)
+    rows = (
+        db.session.query(Feedback.place_slug, db.func.count(Feedback.id))
+        .filter(Feedback.created_at >= cutoff)
+        .group_by(Feedback.place_slug)
+        .all()
+    )
+    return {slug: int(cnt) for slug, cnt in rows}
+
+
 @pages_bp.route("/")
 def index():
     store = _store()
@@ -271,7 +282,12 @@ def index():
     # page opens on mountains, water, coast and forest rather than on city size.
     landscape = _landscape_showcase(destinations + gems)
 
-    trending = _scenic_first(destinations, _cfg("TRENDING_LIMIT"))
+    trending, _trend_meta = current_app.trending_service.rank(
+        destinations,
+        limit=_cfg("TRENDING_LIMIT"),
+        recent_feedback_counts=_recent_feedback_counts(),
+        has_photo_fn=_has_curated_photo,
+    )
     featured_gems = [copy.deepcopy(g) for g in _best_hidden_gems(gems)]
 
     # Keep the headline facts correct with live Places data. The resolver
@@ -359,11 +375,9 @@ def destinations():
 
 @pages_bp.route("/trending")
 def trending():
-    """Dynamic Trending in India page ranked by season, rating, reviews & popularity."""
+    """Live Trending in India page: Google Trends/News + season + festivals + daily rotation."""
     store = _store()
     vibe = (request.args.get("vibe") or "all").strip().lower()
-    month = datetime.now().strftime("%B")
-    month_l = month.lower()
 
     vibe_filters = {
         "all": ("Right now", None),
@@ -383,22 +397,20 @@ def trending():
         words = vibe_filters[vibe][1]
         pool = [p for p in pool if _theme_match(p, words)]
 
-    def _score(place: dict) -> float:
-        seasons = [str(m).lower() for m in (place.get("best_season") or [])]
-        in_season = 26.0 if (seasons and month_l in seasons) else 0.0
-        rating = float(place.get("rating") or 4.0) * 14.0
-        reviews = math.log1p(max(0, int(place.get("reviews") or 0))) * 4.5
-        popularity = float(place.get("popularity") or 50) * 0.35
-        photo_boost = 12.0 if _has_curated_photo(place) else 0.0
-        return in_season + rating + reviews + popularity + photo_boost
-
-    ranked = sorted(pool, key=_score, reverse=True)[:24]
+    ranked, meta = current_app.trending_service.rank(
+        pool,
+        limit=24,
+        recent_feedback_counts=_recent_feedback_counts(),
+        has_photo_fn=_has_curated_photo,
+    )
     hero_place = ranked[0] if ranked else None
     return render_template(
         "trending.html",
         places=ranked,
         hero_place=hero_place,
-        month=month,
+        month=meta["month"],
+        updated_date=meta["updated_date"],
+        live_feeds_active=meta["live_feeds_active"],
         vibe=vibe,
         vibe_options=[(k, v[0]) for k, v in vibe_filters.items()],
     )
