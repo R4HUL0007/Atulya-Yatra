@@ -128,11 +128,11 @@
 <section class="section section-compact-home" id="popular-destinations"><div class="container">
   <div class="section-head section-head-split">
     <div>
-      <div class="eyebrow">Scenery first</div>
-      <h2>Destinations worth the journey</h2>
-      <p>Full guides ranked by landscape and experience rather than city size.</p>
+      <div class="eyebrow">Trending right now</div>
+      <h2>Trending destinations in India</h2>
+      <p>Top-rated places peaking this season, ranked by scenery and traveller interest.</p>
     </div>
-    <a class="btn btn-sm btn-outline" href="{{ url_for('pages.destinations') }}">Browse all</a>
+    <a class="btn btn-sm btn-outline" href="{{ url_for('pages.trending') }}">See all trending</a>
   </div>
   <div class="grid grid-3">{% for place in trending %}{{ ui.place_card(place) }}{% endfor %}</div>
 </div></section>

@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import copy
+from datetime import datetime
+import math
 import random
 import re
 
@@ -355,6 +357,53 @@ def destinations():
     )
 
 
+@pages_bp.route("/trending")
+def trending():
+    """Dynamic Trending in India page ranked by season, rating, reviews & popularity."""
+    store = _store()
+    vibe = (request.args.get("vibe") or "all").strip().lower()
+    month = datetime.now().strftime("%B")
+    month_l = month.lower()
+
+    vibe_filters = {
+        "all": ("Right now", None),
+        "mountains": ("Mountains & hills", {"mountains", "mountain", "hill station", "hill-station", "valley", "snow", "trek", "trekking"}),
+        "beach": ("Beaches & islands", {"beach", "island", "coast", "sea", "backwaters"}),
+        "heritage": ("Heritage & culture", {"heritage", "history", "historical", "culture", "fort", "palace", "architecture", "temple", "spiritual"}),
+        "nature": ("Nature & wildlife", {"nature", "wildlife", "forest", "national park", "waterfall", "lake", "river", "tea"}),
+        "hidden": ("Hidden gems", None),
+    }
+    if vibe not in vibe_filters:
+        vibe = "all"
+
+    pool = store.all_places()
+    if vibe == "hidden":
+        pool = [p for p in pool if p.get("is_hidden_gem")]
+    elif vibe_filters[vibe][1]:
+        words = vibe_filters[vibe][1]
+        pool = [p for p in pool if _theme_match(p, words)]
+
+    def _score(place: dict) -> float:
+        seasons = [str(m).lower() for m in (place.get("best_season") or [])]
+        in_season = 26.0 if (seasons and month_l in seasons) else 0.0
+        rating = float(place.get("rating") or 4.0) * 14.0
+        reviews = math.log1p(max(0, int(place.get("reviews") or 0))) * 4.5
+        popularity = float(place.get("popularity") or 50) * 0.35
+        photo_boost = 12.0 if _has_curated_photo(place) else 0.0
+        return in_season + rating + reviews + popularity + photo_boost
+
+    ranked = sorted(pool, key=_score, reverse=True)[:24]
+    hero_place = ranked[0] if ranked else None
+    return render_template(
+        "trending.html",
+        places=ranked,
+        hero_place=hero_place,
+        month=month,
+        vibe=vibe,
+        vibe_options=[(k, v[0]) for k, v in vibe_filters.items()],
+    )
+
+
 @pages_bp.route("/destination/<slug>")
 def destination(slug):
     store = _store()
@@ -395,7 +444,7 @@ def destination(slug):
     # Real, distinct photos only. Indexing into the hero used to repeat one file
     # for every tile, so the gallery is resolved from the sources that genuinely
     # hold multiple images.
-    gallery = resolve_entity_gallery(place, "place", limit=10, width=1600)
+    gallery = resolve_entity_gallery(place, "place", limit=12, width=2200)
 
     # If this destination has no culture/food/festival write-up of its own yet,
     # fall back to the trusted state-level guide rather than leaving the tab

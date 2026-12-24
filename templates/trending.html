@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "_macros.html" as ui %}
+{% block title %}Trending Destinations in India ({{ month }}) — Atulya Yatra{% endblock %}
+{% block description %}Discover the most trending travel destinations and hidden gems across India right now in {{ month }}.{% endblock %}
+
+{% block content %}
+<section class="state-hero">
+  {% if hero_place %}
+  <img class="bg" src="{{ entity_img(hero_place, 'place', width=2560) }}" alt="{{ hero_place.name }}">
+  {% endif %}
+  <div class="scrim"></div>
+  <div class="container sh-inner">
+    <div class="eyebrow hero-eyebrow">Trending in {{ month }}</div>
+    <h1 style="color:#fff">Trending Destinations in India</h1>
+    <p class="hero-summary" style="max-width:620px">Ranked dynamically by {{ month }} seasonal fit, traveller ratings, and discovery momentum across India.</p>
+  </div>
+</section>
+
+<div class="container section-tight">
+  <nav class="filter-chips" aria-label="Filter trending destinations by mood">
+    {% for key, label in vibe_options %}
+      <a class="chip-filter {{ 'active' if vibe == key }}" href="{{ url_for('pages.trending', vibe=key) }}">{{ label }}</a>
+    {% endfor %}
+  </nav>
+</div>
+
+<div class="container section" style="padding-top:8px">
+  {% if places %}
+  <div class="grid grid-3">
+    {% for place in places %}
+    <div class="card place-card">
+      <a class="card-media" href="{{ url_for('pages.destination', slug=place.slug) }}">
+        <div class="thumb">
+          <span class="badge {{ 'gem' if place.is_hidden_gem }}">#{{ loop.index }} Trending</span>
+          <img loading="lazy" src="{{ entity_img(place, 'place', width=1600) }}"
+            srcset="{{ entity_srcset(place, 'place', widths=(1200, 1800, 2400)) }}"
+            sizes="(max-width: 720px) 92vw, (max-width: 1100px) 46vw, 480px"
+            alt="{{ place.name }}">
+        </div>
+      </a>
+      <div class="body">
+        <a class="card-title" href="{{ url_for('pages.destination', slug=place.slug) }}"><h3>{{ place.name }}</h3></a>
+        <div class="place-state">{{ place.state }}{% if place.region %} · {{ place.region }}{% endif %}</div>
+        <p class="place-desc">{{ place.short_intro or (place.overview | truncate_words(22)) }}</p>
+        <div class="card-foot">
+          {% if place.rating %}<span class="rating">Rated {{ place.rating }}</span>{% else %}<span></span>{% endif %}
+          <a class="btn btn-sm btn-outline" href="{{ url_for('pages.destination', slug=place.slug) }}">Explore</a>
+        </div>
+        <a class="btn btn-sm btn-ghost-dark directions-link" href="{{ directions_url(place) }}" target="_blank" rel="noopener noreferrer">Get Directions</a>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty">
+    <p>No trending destinations matched this filter.</p>
+    <a class="btn btn-outline" href="{{ url_for('pages.trending') }}">Show all trending</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

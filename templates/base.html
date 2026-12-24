@@ -16,7 +16,7 @@
 {# Pages whose first element is a full-width photograph run the navbar over the
    image instead of below a separate bar. #}
 <body class="{{ 'flush-nav' if request.endpoint in [
-  'pages.index','pages.destination','pages.place','pages.trip','pages.states',
+  'pages.index','pages.trending','pages.destination','pages.place','pages.trip','pages.states',
   'pages.state','pages.state_destinations','pages.state_gems','pages.state_gallery',
   'pages.state_culture','pages.state_trips','pages.state_tips'] }}">
   <nav class="navbar">
@@ -28,6 +28,7 @@
       <button class="nav-toggle" aria-label="Menu" aria-expanded="false">Menu</button>
       <ul class="nav-links nav-pill">
         <li><a href="{{ url_for('pages.index') }}" class="{{ 'active' if request.endpoint == 'pages.index' }}">Discover</a></li>
+        <li><a href="{{ url_for('pages.trending') }}" class="{{ 'active' if request.endpoint == 'pages.trending' }}">Trending</a></li>
         <li><a href="{{ url_for('pages.destinations') }}" class="{{ 'active' if request.endpoint in ['pages.destinations','pages.destination','pages.place'] }}">Destinations</a></li>
         <li><a href="{{ url_for('pages.states') }}" class="{{ 'active' if request.endpoint in ['pages.states','pages.state','pages.state_destinations','pages.state_gems','pages.state_gallery','pages.state_culture','pages.state_trips','pages.state_tips'] }}">States</a></li>
         <li><a href="{{ url_for('pages.trips') }}" class="{{ 'active' if request.endpoint in ['pages.trips','pages.trip'] }}">Trips</a></li>
