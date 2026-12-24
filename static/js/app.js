@@ -5,12 +5,33 @@
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
 
+  const navbar = $(".navbar");
   const navToggle = $(".nav-toggle");
   const navLinks = $(".nav-links");
   if (navToggle && navLinks) {
-    navToggle.addEventListener("click", () => {
-      const open = navLinks.classList.toggle("open");
+    const labelEl = $(".nav-toggle-label", navToggle);
+    const setNavOpen = (open) => {
+      navLinks.classList.toggle("open", open);
+      if (navbar) navbar.classList.toggle("nav-open", open);
       navToggle.setAttribute("aria-expanded", String(open));
+      if (labelEl) labelEl.textContent = open ? "Close" : "Menu";
+    };
+    navToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      setNavOpen(!navLinks.classList.contains("open"));
+    });
+    navLinks.addEventListener("click", (e) => {
+      if (e.target.closest("a")) setNavOpen(false);
+    });
+    document.addEventListener("click", (e) => {
+      if (navLinks.classList.contains("open") && navbar && !navbar.contains(e.target)) {
+        setNavOpen(false);
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && navLinks.classList.contains("open")) {
+        setNavOpen(false);
+      }
     });
   }
 

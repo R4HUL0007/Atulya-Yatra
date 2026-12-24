@@ -25,8 +25,15 @@
         <span class="logo-mark">अ</span>
         <span>Atulya Yatra<small>भारत की अनसुनी कहानियाँ</small></span>
       </a>
-      <button class="nav-toggle" aria-label="Menu" aria-expanded="false">Menu</button>
-      <ul class="nav-links nav-pill">
+      <button class="nav-toggle" type="button" aria-label="Toggle menu" aria-expanded="false" aria-controls="primary-nav">
+        <svg class="nav-toggle-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <line x1="4" y1="7" x2="20" y2="7"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17" x2="20" y2="17"></line>
+        </svg>
+        <span class="nav-toggle-label">Menu</span>
+      </button>
+      <ul id="primary-nav" class="nav-links nav-pill">
         <li><a href="{{ url_for('pages.index') }}" class="{{ 'active' if request.endpoint == 'pages.index' }}">Discover</a></li>
         <li><a href="{{ url_for('pages.trending') }}" class="{{ 'active' if request.endpoint == 'pages.trending' }}">Trending</a></li>
         <li><a href="{{ url_for('pages.destinations') }}" class="{{ 'active' if request.endpoint in ['pages.destinations','pages.destination','pages.place'] }}">Destinations</a></li>
@@ -34,6 +41,7 @@
         <li><a href="{{ url_for('pages.trips') }}" class="{{ 'active' if request.endpoint in ['pages.trips','pages.trip'] }}">Trips</a></li>
         <li><a href="{{ url_for('pages.submit_gem') }}" class="{{ 'active' if request.endpoint == 'pages.submit_gem' }}">Add a Gem</a></li>
         <li><a href="{{ url_for('pages.contact') }}" class="{{ 'active' if request.endpoint == 'pages.contact' }}">Contact</a></li>
+        <li class="nav-mobile-cta"><a href="{{ url_for('pages.assistant') }}" class="{{ 'active' if request.endpoint == 'pages.assistant' }}">Travel Assistant</a></li>
       </ul>
       <div class="nav-right">
         <a class="nav-cta {{ 'active' if request.endpoint == 'pages.assistant' }}" href="{{ url_for('pages.assistant') }}">Travel Assistant</a>
